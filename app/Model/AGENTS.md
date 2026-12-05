@@ -35,3 +35,8 @@ Docs: https://docs.flightphp.com/awesome-plugins/active-record
 - Create a parallel `app/Models` + Eloquent story.
 - Use deprecated `PdoWrapper` as the documented connection type (use `SimplePdo`).
 - Interpolate user input into `where("id = {$id}")`.
+
+## Organisation par module
+
+Models of one feature live in a subfolder + sub-namespace: `app/Model/Auth/User.php` → `namespace App\Model\Auth;`.
+Extend `App\Model\BaseModel` (injected connection + `tableName()`); it stays in `App\Model`.

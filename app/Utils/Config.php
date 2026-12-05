@@ -27,6 +27,7 @@ final class Config
         'APP_DEBUG' => 'app.debug',
         'FLIGHT_BASE_URL' => 'app.base_url',
         'APP_TIMEZONE' => 'app.timezone',
+        'JWT_SECRET' => 'app.jwt_secret',
         'DB_DRIVER' => 'database.driver',
         'DB_HOST' => 'database.host',
         'DB_DATABASE' => 'database.dbname',
