@@ -8,5 +8,7 @@ parameters:
         - app/cache/*
         - app/log/*
         - app/config/config.php
+        # Gabarits HTML + PHP : vérifiés par tests/Unit/ViewsTest.php
+        - app/views/*
     treatPhpDocTypesAsCertain: false
     reportUnmatchedIgnoredErrors: true

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Model;
 
-use flight\ActiveRecord;
-
 /**
  * Example ActiveRecord model for the posts table.
  *
@@ -17,13 +15,10 @@ use flight\ActiveRecord;
  *
  * @link https://docs.flightphp.com/awesome-plugins/active-record
  */
-class Post extends ActiveRecord
+class Post extends BaseModel
 {
-    /**
-     * @param mixed $databaseConnection PDO / SimplePdo / mysqli connection
-     */
-    public function __construct($databaseConnection)
+    protected static function tableName(): string
     {
-        parent::__construct($databaseConnection, 'posts');
+        return 'posts';
     }
 }

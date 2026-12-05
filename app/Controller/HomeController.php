@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Utils\Config;
+use App\Utils\DatabaseFactory;
 use flight\Engine;
 
 /**
@@ -14,14 +15,14 @@ use flight\Engine;
  */
 class HomeController
 {
-    /** @var Engine<object> */
+    /** @var Engine */
     private $app;
 
     /** @var Config */
     private $config;
 
     /**
-     * @param Engine<object> $app
+     * @param Engine $app
      */
     public function __construct(Engine $app, Config $config)
     {
@@ -31,6 +32,14 @@ class HomeController
 
     public function index(): void
     {
+        // Avec une base de données, l'application démarre sur la connexion.
+        // GuestMiddleware renvoie ensuite un utilisateur déjà connecté vers /account.
+        if (DatabaseFactory::isEnabled($this->config)) {
+            $this->app->redirect('/login');
+            return;
+        }
+
+        // Sans base (authentification indisponible) : page d'accueil du skeleton.
         $this->app->render('welcome', [
             'message' => 'You are gonna do great things!',
             'env' => $this->config->env(),

@@ -4,7 +4,7 @@
  * Services + Dice DI wiring.
  *
  * Bootstrap (web) provides:
- *   @var \flight\Engine<object> $app
+ *   @var \flight\Engine $app
  *   @var \App\Utils\Config      $config
  *   @var string                 $projectRoot
  *   @var string                 $ds
@@ -14,16 +14,19 @@
  * the raw array and no $app. Skip full wiring in that CLI context.
  */
 
+use App\Utils\Auth;
+use App\Utils\AuthCookie;
 use App\Utils\Config;
+use App\Utils\Csrf;
 use App\Utils\DatabaseFactory;
+use App\Utils\Jwt;
+use App\Utils\ViewFactory;
 use Dice\Dice;
 use flight\database\SimplePdo;
 use flight\debug\tracy\TracyExtensionLoader;
 use flight\Engine;
 use flight\Session;
 use Tracy\Debugger;
-use Twig\Environment;
-use Twig\Loader\FilesystemLoader;
 
 // Runway loads config.php then services.php for config:get/set. No Engine yet.
 if (!isset($app) || !($app instanceof Engine) || !($config instanceof Config)) {
@@ -63,34 +66,9 @@ if (DatabaseFactory::isEnabled($config)) {
 }
 
 // ---------------------------------------------------------------------------
-// Twig
+// Vues : fichiers HTML + PHP dans app/views/ (moteur intégré à Flight)
 // ---------------------------------------------------------------------------
-$viewsPath = $projectRoot . $ds . 'app' . $ds . 'views';
-$twigCache = $projectRoot . $ds . 'app' . $ds . 'cache' . $ds . 'twig';
-if (!is_dir($twigCache)) {
-    mkdir($twigCache, 0775, true);
-}
-
-$loader = new FilesystemLoader($viewsPath);
-$twig = new Environment($loader, [
-    'cache' => $config->isDebug() ? false : $twigCache,
-    'debug' => $config->isDebug(),
-    'auto_reload' => $config->isDebug(),
-]);
-
-$twig->addGlobal('csp_nonce', $nonce);
-$twig->addGlobal('app_env', $config->env());
-// Always trailing slash so {{ base_url }}posts joins correctly under subpaths
-$twig->addGlobal('base_url', $config->baseUrl());
-
-// Map Flight render → Twig (single documented view path)
-$app->map('render', function (string $template, array $data = []) use ($app, $twig) {
-    // Allow "welcome" or "welcome.twig"
-    if (substr($template, -5) !== '.twig') {
-        $template .= '.twig';
-    }
-    $app->response()->write($twig->render($template, $data));
-});
+$view = ViewFactory::configure($app->view(), $config->baseUrl(), $nonce, $config->env());
 
 // ---------------------------------------------------------------------------
 // Session (flightphp/session)
@@ -106,8 +84,45 @@ if ($savePath !== null && $savePath !== '') {
 // Defer session start on CLI
 if (PHP_SAPI === 'cli') {
     $sessionOptions['start_session'] = false;
+} elseif (session_status() === PHP_SESSION_NONE) {
+    // La session PHP ne garde que le jeton CSRF des formulaires (la connexion est un JWT).
+    // PHP l'efface par défaut après 24 min d'inactivité : on l'aligne sur la durée du JWT
+    // pour qu'un formulaire resté ouvert ne soit pas refusé (403) trop tôt.
+    ini_set('session.gc_maxlifetime', (string) Auth::TTL);
+    // Session cookie: not readable from JS, not sent on cross-site POSTs, HTTPS-only when served over HTTPS
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure' => $app->request()->secure,
+    ]);
 }
 $session = new Session($sessionOptions);
+
+// ---------------------------------------------------------------------------
+// Authentification (besoin 1)
+//   - jeton CSRF des formulaires : session PHP
+//   - utilisateur connecté : JWT signé avec JWT_SECRET, dans le cookie « auth_token »
+// ---------------------------------------------------------------------------
+$csrf = new Csrf($session);
+$auth = null;
+if ($db instanceof SimplePdo) {
+    $jwt = new Jwt((string) $config->get('app.jwt_secret', ''));
+    $authCookie = new AuthCookie($app->request()->cookies, $app->request()->secure);
+    $auth = new Auth($db, $jwt, $authCookie, $csrf);
+}
+
+// $app->render('auth/login', $data) affiche app/views/auth/login.php.
+// Variables ajoutées à chaque affichage (utilisées par layout/header.php) :
+// jeton CSRF et utilisateur connecté.
+$app->map('render', function (string $template, array $data = []) use ($app, $view, $csrf, $auth) {
+    $view->set([
+        'csrf_token' => $csrf->token(),
+        'current_user' => $auth instanceof Auth ? $auth->user() : null,
+    ]);
+    $app->response()->write($view->fetch($template, $data));
+});
 
 // ---------------------------------------------------------------------------
 // Dice + Engine substitutions (required — see Flight DI docs)
@@ -118,12 +133,15 @@ $container = new Dice();
 $substitutions = [
     Engine::class => $app,
     Config::class => $config,
-    Environment::class => $twig,
     Session::class => $session,
+    Csrf::class => $csrf,
 ];
 
 if ($db instanceof SimplePdo) {
     $substitutions[SimplePdo::class] = $db;
+}
+if ($auth instanceof Auth) {
+    $substitutions[Auth::class] = $auth;
 }
 
 $container = $container->addRule('*', [
@@ -132,7 +150,6 @@ $container = $container->addRule('*', [
 
 // Shared rules for classes resolved by name (belt + suspenders)
 $container = $container->addRule(Config::class, ['shared' => true]);
-$container = $container->addRule(Environment::class, ['shared' => true]);
 $container = $container->addRule(Session::class, ['shared' => true]);
 if ($db instanceof SimplePdo) {
     $container = $container->addRule(SimplePdo::class, ['shared' => true]);

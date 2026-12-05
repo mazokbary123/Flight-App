@@ -1,33 +1,46 @@
-# AGENTS — Views (Twig)
+# AGENTS — Views (HTML + PHP)
 
 Read root [AGENTS.md](../../AGENTS.md) first. Security: [SECURITY.md](../../SECURITY.md).
 
 ## Purpose
 
-HTML (and fragments) only. **Twig** under `app/views/`. No PHP view files for new UI.
+Pages HTML under `app/views/`, written as **plain HTML with a little PHP** (`.php` files), rendered by Flight's built-in `flight\template\View`. No Twig, no other template engine (project decision).
+
+## How a page is written
+
+```php
+<?php
+/**
+ * @var callable $e
+ * @var string $base_url
+ * @var array{email: string} $old      ← data passed by the controller
+ */
+$title = 'Connexion';
+require __DIR__ . '/../layout/header.php';
+?>
+<div class="card">
+    <h1><?= $e($title) ?></h1>
+    <p><?= $e($old['email']) ?></p>
+</div>
+<?php require __DIR__ . '/../layout/footer.php'; ?>
+```
 
 ## Nuances (easy to get wrong)
 
-1. **Engine:** Twig is registered in `services.php`. Controllers call `$app->render('name', $data)` which maps to Twig (`.twig` optional in the name).
-2. **Layout:** extend `layout.twig` for full pages:
-
-   ```twig
-   {% extends 'layout.twig' %}
-   {% block title %}…{% endblock %}
-   {% block body %}…{% endblock %}
-   ```
-
-3. **Globals available:** `csp_nonce`, `app_env`, `base_url` (from services). Prefer these over hardcoding hosts.
-4. **Escaping:** Twig escapes by default. **Do not** use `|raw` unless content is trusted and you accept XSS risk (see SECURITY.md).
-5. **No business logic:** no DB calls, no `$_ENV`, no Flight facades in templates. Pass data from the controller.
-6. **Links:** `{{ base_url }}posts` — Twig global is always normalized with a trailing slash (`Config::baseUrl()`), so `/` or `/myapp` both join correctly.
-7. **CSP:** if you add inline `<script>` or `<style>`, attach `nonce="{{ csp_nonce }}"` and keep `SecurityHeadersMiddleware` in mind.
-8. **Cache:** production uses `app/cache/twig`; debug disables cache. Do not commit compiled cache artifacts.
-9. **Partials:** use `{% include %}` / `{% embed %}`; keep names clear (`posts/_row.twig`).
-10. **JSON APIs** do not use Twig — controllers return `$app->json(...)`.
+1. **Rendering:** controllers call `$this->app->render('auth/login', $data)` → `app/views/auth/login.php` (extension omitted). Wired in `services.php` with `App\Utils\ViewFactory`.
+2. **Layout:** every full page sets `$title`, then `require`s `layout/header.php` at the top and `layout/footer.php` at the bottom.
+3. **Escaping is manual:** print **every** dynamic value with `<?= $e($value) ?>`. A bare `<?= $value ?>` is an XSS hole. Only developer-written literals (e.g. the `attrs` string of `auth/_field`) may be printed raw.
+4. **Variables available everywhere:** `$e`, `$base_url` (always ends with `/`), `$csp_nonce`, `$app_env`, and per render `$csrf_token`, `$current_user`.
+5. **Forms:** every POST form contains `<input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">`.
+6. **Partials:** `<?php $this->render('auth/_field', [...]) ?>` (name starts with `_`). Partials receive only the data passed plus the globals above.
+7. **No business logic:** no DB calls, no `$_ENV`, no `Flight::` in views. Small formatting (`date(...)`) is fine.
+8. **CSP:** inline `<script>` / `<style>` need `nonce="<?= $e($csp_nonce) ?>"`.
+9. **Document the variables** a view expects with `@var` at the top of the file.
+10. **Checks:** PHPStan does not analyse `app/views/`; `tests/Unit/ViewsTest.php` renders every view (no error, XSS escaped). Add a case there for each new view.
+11. **JSON APIs** do not use views — controllers return `$app->json(...)`.
 
 ## Do not
 
-- Add Latte, Blade, or raw PHP templates as a second system.
-- Put secrets or env dumps in templates for “debugging” on shared environments.
-- Disable autoescape globally.
+- Reintroduce Twig, Latte, Blade or another engine alongside these views.
+- Print user data without `$e()`.
+- Put secrets or env dumps in views.

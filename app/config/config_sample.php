@@ -20,6 +20,8 @@ return [
         // Use '/' for app root, or a subpath like '/myapp' / '/myapp/'.
         'base_url' => '/',
         'timezone' => 'UTC',
+        // Clé qui signe les JWT de connexion : laissez vide ici, mettez-la dans .env (JWT_SECRET).
+        'jwt_secret' => '',
     ],
     'database' => [
         // sqlite (default — works after create-project with no MySQL)
