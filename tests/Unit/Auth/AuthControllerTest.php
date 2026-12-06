@@ -82,7 +82,7 @@ class AuthControllerTest extends AuthTestCase
     public function testRegisterCreatesAccountAndLogsIn(): void
     {
         $this->post(['email' => 'New@Example.com', 'password' => 'secret-123', 'password_confirmation' => 'secret-123']);
-        $this->app->expects($this->once())->method('redirect')->with('/account');
+        $this->app->expects($this->once())->method('redirect')->with('/');
 
         $this->register()->store();
 
@@ -144,11 +144,11 @@ class AuthControllerTest extends AuthTestCase
         $this->assertSame(401, $this->response->status());
     }
 
-    public function testLoginSuccessRedirectsToAccount(): void
+    public function testLoginSuccessRedirectsToHome(): void
     {
         $this->createUser();
         $this->post(['email' => 'alice@example.com', 'password' => 'secret-123']);
-        $this->app->expects($this->once())->method('redirect')->with('/account');
+        $this->app->expects($this->once())->method('redirect')->with('/');
 
         $this->login()->store();
 

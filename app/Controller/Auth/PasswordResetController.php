@@ -15,7 +15,7 @@ class PasswordResetController extends BaseController
 {
     public const UNKNOWN_EMAIL = 'Aucun compte n\'existe avec cette adresse.';
 
-    private $db;
+    private SimplePdo $db;
 
     public function __construct(Engine $app, SimplePdo $db)
     {

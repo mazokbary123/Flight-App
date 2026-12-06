@@ -124,6 +124,13 @@ $app->map('render', function (string $template, array $data = []) use ($app, $vi
     $app->response()->write($view->fetch($template, $data));
 });
 
+// URL inconnue : vraie page 404 avec le menu et un lien de retour (au lieu du texte brut de Flight)
+$app->map('notFound', function () use ($app) {
+    $app->response()->clearBody()->status(404);
+    $app->render('errors/404', ['message' => 'Cette page n\'existe pas.']);
+    $app->response()->send();
+});
+
 // ---------------------------------------------------------------------------
 // Dice + Engine substitutions (required — see Flight DI docs)
 // ---------------------------------------------------------------------------

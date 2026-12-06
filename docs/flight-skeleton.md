@@ -50,10 +50,10 @@ That step copies `config_sample.php` → `config.php`, `.env.example` → `.env`
 composer start
 # → http://localhost:8000
 
-# Sample data (posts table + ActiveRecord example)
+# Tables + données de test (boutique, compte admin@gmail.com / admin1234)
 php runway migrate
-# → http://localhost:8000/posts
-# → http://localhost:8000/api/posts
+# → http://localhost:8000/produits
+# → http://localhost:8000/api/produits (connecté)
 ```
 
 ### Docker

@@ -13,8 +13,7 @@ use flight\Engine;
  */
 class AccountController extends BaseController
 {
-    /** @var Auth */
-    private $auth;
+    private Auth $auth;
 
     public function __construct(Engine $app, Auth $auth)
     {

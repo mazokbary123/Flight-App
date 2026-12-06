@@ -16,7 +16,7 @@ class LoginController extends BaseController
     public const TOO_MANY_ATTEMPTS = 'Trop de tentatives échouées. Réessayez dans 15 minutes.';
     public const MISSING_FIELDS = 'Renseignez votre adresse e-mail et votre mot de passe.';
 
-    private $auth;
+    private Auth $auth;
 
     public function __construct(Engine $app, Auth $auth)
     {
@@ -41,7 +41,7 @@ class LoginController extends BaseController
 
         switch ($this->auth->attempt($email, $password, $this->app->request()->ip)) {
             case Auth::RESULT_OK:
-                $this->app->redirect('/account');
+                $this->app->redirect('/');
                 return;
             case Auth::RESULT_BLOCKED:
                 $this->fail($email, self::TOO_MANY_ATTEMPTS, 429);
