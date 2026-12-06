@@ -23,8 +23,7 @@ require __DIR__ . '/layout/header.php';
     <h2>Next steps</h2>
     <ol>
         <li>Read <code>AGENTS.md</code> for AI-friendly project rules</li>
-        <li>Run <code>php runway migrate</code> to create the sample posts table</li>
-        <li>Open <a href="<?= $e($base_url) ?>posts">/posts</a> for the ActiveRecord example</li>
+        <li>Configurez la base dans <code>.env</code> puis lancez <code>php runway migrate</code> pour créer les tables de la boutique</li>
         <li>Add a route in <code>app/config/routes.php</code> and a controller under <code>App\Controller</code></li>
     </ol>
 </div>

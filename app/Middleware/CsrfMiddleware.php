@@ -12,11 +12,8 @@ use flight\Engine;
  */
 class CsrfMiddleware
 {
-    /** @var Engine */
-    private $app;
-
-    /** @var Csrf */
-    private $csrf;
+    private Engine $app;
+    private Csrf $csrf;
 
     public function __construct(Engine $app, Csrf $csrf)
     {
@@ -24,9 +21,6 @@ class CsrfMiddleware
         $this->csrf = $csrf;
     }
 
-    /**
-     * @param array<string,mixed> $params
-     */
     public function before(array $params): void
     {
         $request = $this->app->request();

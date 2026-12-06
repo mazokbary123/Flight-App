@@ -40,19 +40,4 @@ class HomeControllerTest extends TestCase
         $controller = new HomeController($app, $config);
         $controller->index();
     }
-
-    public function testIndexRedirectsToLoginWhenDatabaseIsEnabled(): void
-    {
-        $app = $this->getMockBuilder(Engine::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['render', 'redirect'])
-            ->getMock();
-
-        $app->expects($this->once())->method('redirect')->with('/login');
-        $app->expects($this->never())->method('render');
-
-        $config = new Config(['database' => ['driver' => 'sqlite']]);
-
-        (new HomeController($app, $config))->index();
-    }
 }

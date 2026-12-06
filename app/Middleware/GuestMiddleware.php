@@ -10,18 +10,13 @@ use flight\Engine;
 
 /**
  * Pages réservées aux visiteurs non connectés (connexion, inscription…) :
- * un utilisateur déjà connecté est renvoyé vers son compte.
+ * un utilisateur déjà connecté est renvoyé vers l'accueil de la boutique.
  */
 class GuestMiddleware
 {
-    /** @var Engine */
-    private $app;
-
-    /** @var Auth */
-    private $auth;
-
-    /** @var Config */
-    private $config;
+    private Engine $app;
+    private Auth $auth;
+    private Config $config;
 
     public function __construct(Engine $app, Auth $auth, Config $config)
     {
@@ -30,16 +25,13 @@ class GuestMiddleware
         $this->config = $config;
     }
 
-    /**
-     * @param array<string,mixed> $params
-     */
     public function before(array $params): void
     {
         if (!$this->auth->check()) {
             return;
         }
 
-        $this->app->response()->header('Location', $this->config->baseUrl() . 'account');
+        $this->app->response()->header('Location', $this->config->baseUrl());
         $this->app->halt(303);
     }
 }
