@@ -91,3 +91,8 @@ C'est utilisé dans le constructeur de [BaseModel.php](../app/Model/BaseModel.ph
 | | Double envoi | Bouton désactivé (`data-once`), redirection après envoi, transaction |
 | | Saisie perdue | Formulaire ré-affiché avec la saisie |
 | | Trop de champs | Commande : 1 champ ; produit : 5 champs, stock 0 par défaut |
+| 9 Profil et paramètres | Mot de passe changé sans vérifier l'ancien | Ancien mot de passe obligatoire (`AccountController::modifierMotDePasse`) |
+| | Rôle modifiable depuis le profil | Le rôle n'est pas dans le formulaire ; seul un admin le change (page Autorisations) |
+| | Préférences perdues à la déconnexion | Langue et notifications gardées en base (colonnes `langue`, `notifications`) |
+| | E-mail modifié sans vérification | Mot de passe actuel redemandé, adresse unique |
+| | Paramètres éparpillés | Tout sur une seule page : « Mon compte » (`/account`) |

@@ -51,6 +51,9 @@ $router->group('', function (Router $router) use ($config) {
         $router->group('', function (Router $router) {
             $router->get('/', [AccueilController::class, 'index']);
             $router->get('/account', [AccountController::class, 'index']);
+            $router->post('/account/profil', [AccountController::class, 'modifierProfil']);
+            $router->post('/account/mot-de-passe', [AccountController::class, 'modifierMotDePasse']);
+            $router->post('/account/preferences', [AccountController::class, 'modifierPreferences']);
             $router->post('/logout', [LoginController::class, 'logout']);
 
             // Produits

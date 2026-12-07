@@ -41,6 +41,7 @@
 
         /* Erreur affichée dans un formulaire */
         .alert-error { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid #fecaca; border-radius: 6px; background: #fef2f2; }
+        .alert-success { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid #bbf7d0; border-radius: 6px; background: #f0fdf4; }
 
         /* Formulaires */
         form.stack { display: flex; flex-direction: column; gap: 1rem; }

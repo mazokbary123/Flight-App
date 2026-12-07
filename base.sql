@@ -7,7 +7,10 @@ CREATE TABLE user (
     email              TEXT NOT NULL UNIQUE,
     mot_de_passe_hash  TEXT NOT NULL,
     role               TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'admin')),
-    cree_le            TEXT NOT NULL DEFAULT (datetime('now'))
+    cree_le            TEXT NOT NULL DEFAULT (datetime('now')),
+    nom                TEXT NOT NULL DEFAULT '',
+    langue             TEXT NOT NULL DEFAULT 'fr' CHECK (langue IN ('fr', 'mg', 'en')),
+    notifications      INTEGER NOT NULL DEFAULT 1 CHECK (notifications IN (0, 1))
 );
 
 CREATE TABLE tentative_connexion (

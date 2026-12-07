@@ -32,6 +32,20 @@ final class AuthValidator
     }
 
     /**
+     * Nom affiché : facultatif, 100 caractères au plus.
+     *
+     * @return array<string, string>
+     */
+    public static function nom(string $nom): array
+    {
+        if (mb_strlen(trim($nom)) > 100) {
+            return ['nom' => 'Le nom ne doit pas dépasser 100 caractères.'];
+        }
+
+        return [];
+    }
+
+    /**
      * @return array<string, string>
      */
     public static function newPassword(string $password, string $confirmation): array

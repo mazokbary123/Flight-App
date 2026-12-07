@@ -89,11 +89,35 @@ class ViewsTest extends TestCase
         $user = (new User($this->db))->register('alice@example.com', 'secret-123');
         $this->view->set(['current_user' => $user]);
 
-        $html = $this->render('account/index', ['user' => $user]);
+        $html = $this->render('account/index', [
+            'user' => $user, 'erreurs' => [], 'saisie' => ['nom' => '', 'email' => $user->email], 'succes' => null,
+        ]);
 
         $this->assertStringContainsString('alice@example.com', $html);
         $this->assertStringContainsString('Membre depuis le ' . gmdate('d/m/Y'), $html);
         $this->assertStringContainsString('action="/logout"', $html);
+    }
+
+    public function testAccountGroupsProfileSettingsOnOnePage(): void
+    {
+        $user = (new User($this->db))->register('alice@example.com', 'secret-123');
+        $user->modifierPreferences('mg', false);
+        $this->view->set(['current_user' => $user]);
+
+        $html = $this->render('account/index', [
+            'user' => $user,
+            'erreurs' => ['email' => self::XSS, 'ancien_mot_de_passe' => self::XSS],
+            'saisie' => ['nom' => self::XSS, 'email' => self::XSS],
+            'succes' => 'Vos préférences ont été enregistrées.',
+        ]);
+
+        $this->assertStringContainsString('action="/account/profil"', $html);
+        $this->assertStringContainsString('action="/account/mot-de-passe"', $html);
+        $this->assertStringContainsString('action="/account/preferences"', $html);
+        $this->assertStringContainsString('<option value="mg" selected>', $html);
+        $this->assertStringNotContainsString('name="notifications" value="1" checked', $html);
+        $this->assertStringContainsString('Vos préférences ont été enregistrées.', $html);
+        $this->assertStringNotContainsString('name="role"', $html, 'le rôle ne se modifie pas depuis le profil');
     }
 
     public function testGuestHeaderHasNoLogout(): void

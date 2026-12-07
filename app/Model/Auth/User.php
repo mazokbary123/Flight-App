@@ -12,6 +12,9 @@ class User extends BaseModel
     // Les 2 rôles possibles (code enregistré en base => texte affiché)
     public const ROLES = ['client' => 'Client', 'admin' => 'Administrateur'];
 
+    // Langues proposées dans les préférences (code enregistré en base => texte affiché)
+    public const LANGUES = ['fr' => 'Français', 'mg' => 'Malagasy', 'en' => 'English'];
+
     /**
      * Hash bcrypt réel utilisé quand l'e-mail est inconnu : la vérification
      * prend le même temps et ne révèle pas si le compte existe.
@@ -98,6 +101,28 @@ class User extends BaseModel
     public function changerRole(string $role): void
     {
         $this->role = $role;
+        $this->update();
+    }
+
+    // ===================== PROFIL ET PARAMÈTRES (besoin 9) =====================
+
+    public function verifierMotDePasse(string $motDePasse): bool
+    {
+        return password_verify($motDePasse, $this->mot_de_passe_hash);
+    }
+
+    /** Le rôle n'est jamais modifié ici : seul un administrateur le change (page Autorisations). */
+    public function modifierProfil(string $nom, string $email): void
+    {
+        $this->nom = trim($nom);
+        $this->email = self::normalizeEmail($email);
+        $this->update();
+    }
+
+    public function modifierPreferences(string $langue, bool $notifications): void
+    {
+        $this->langue = $langue;
+        $this->notifications = $notifications ? 1 : 0;
         $this->update();
     }
 
