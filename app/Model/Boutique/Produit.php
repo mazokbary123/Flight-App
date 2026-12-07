@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Model\Boutique;
+
+use App\Model\BaseModel;
+
+class Produit extends BaseModel
+{
+    protected static function tableName(): string
+    {
+        return 'produit';
+    }
+
+    // ===================== LISTE =====================
+    public function lister(array $filtres, int $debut, int $nombre): array
+    {
+        // Seules ces colonnes peuvent servir au tri (jamais un nom de colonne venu de l'URL)
+        $colonnesTri = ['nom' => 'produit.nom', 'prix' => 'produit.prix', 'stock' => 'produit.stock', 'date' => 'produit.cree_le'];
+        $colonne = $colonnesTri[$filtres['tri']] ?? 'produit.nom';
+        $ordre = $filtres['ordre'] === 'desc' ? 'DESC' : 'ASC';
+
+        // ORDER BY + LIMIT dans la base : on trie toute la liste, puis on ne lit que la page
+        return $this->filtrer($filtres)
+            ->order($colonne . ' ' . $ordre . ', produit.id ASC')
+            ->limit($nombre)
+            ->offset($debut)
+            ->findAll();
+    }
+
+    /** Nombre total de produits qui correspondent aux filtres (pour la pagination). */
+    public function compter(array $filtres): int
+    {
+        return $this->filtrer($filtres)->count();
+    }
+
+    // ===================== OUTILS =====================
+
+    private function avecCategorie(): self
+    {
+        // Jointure : le nom de la catégorie arrive avec chaque produit (une seule requête)
+        return $this->newQuery()
+            ->select('produit.*', 'categorie.nom AS categorie_nom')
+            ->join('categorie', 'categorie.id = produit.categorie_id', 'INNER');
+    }
+
+    private function filtrer(array $filtres): self
+    {
+        $requete = $this->avecCategorie();
+        if ($filtres['q'] !== '') {
+            $requete->like('produit.nom', '%' . $filtres['q'] . '%');
+        }
+        if ($filtres['categorie'] !== '') {
+            $requete->eq('produit.categorie_id', (int) $filtres['categorie']);
+        }
+        if ($filtres['dispo'] === '1') {
+            $requete->gt('produit.stock', 0);
+        }
+
+        return $requete;
+    }
+}

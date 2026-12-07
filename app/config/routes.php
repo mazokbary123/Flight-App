@@ -14,6 +14,7 @@ use App\Controller\Auth\PasswordResetController;
 use App\Controller\Auth\RegisterController;
 use App\Controller\Auth\UtilisateurController;
 use App\Controller\Boutique\AccueilController;
+use App\Controller\Boutique\ProduitController;
 use App\Controller\HomeController;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
@@ -49,8 +50,14 @@ $router->group('', function (Router $router) use ($config) {
             $router->get('/account', [AccountController::class, 'index']);
             $router->post('/logout', [LoginController::class, 'logout']);
 
+            // Produits
+            $router->get('/produits', [ProduitController::class, 'catalogue']);
+
             // ---------- ADMINISTRATEURS seulement ----------
             $router->group('/admin', function (Router $router) {
+                // Produits
+                $router->get('/produits', [ProduitController::class, 'adminListe']);
+
                 // Autorisations (rôles)
                 $router->get('/utilisateurs', [UtilisateurController::class, 'liste']);
                 $router->post('/utilisateurs/@id:[0-9]+/role', [UtilisateurController::class, 'changerRole']);

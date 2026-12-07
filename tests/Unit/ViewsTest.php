@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Model\Auth\User;
+use App\Model\Boutique\Categorie;
+use App\Model\Boutique\Produit;
 use App\Utils\ViewFactory;
 use flight\database\SimplePdo;
 use flight\template\View;
@@ -109,7 +111,7 @@ class ViewsTest extends TestCase
         $client = $this->client();
         $this->view->set(['current_user' => $client]);
         $home = $this->render('home', ['user' => $client]);
-        $this->assertStringContainsString('href="/">Accueil</a>', $home);
+        $this->assertStringContainsString('href="/produits"', $home);
         $this->assertStringNotContainsString('/admin/', $home);
 
         $admin = $this->admin();
@@ -117,10 +119,12 @@ class ViewsTest extends TestCase
         $home = $this->render('home', ['user' => $admin]);
         $this->assertStringContainsString('href="/admin/utilisateurs"', $home);
 
-        // Menu admin : pas de liens du menu client
+        // Menu admin : pas de liens client (Catalogue, Panier, Mes commandes)
         $page = $this->render('errors/403', []);
-        $this->assertStringContainsString('href="/admin/utilisateurs">Autorisations</a>', $page);
-        $this->assertStringNotContainsString('>Accueil</a>', $page);
+        $this->assertStringContainsString('href="/admin/produits">Produits</a>', $page);
+        $this->assertStringNotContainsString('>Catalogue</a>', $page);
+        $this->assertStringNotContainsString('>Panier</a>', $page);
+        $this->assertStringNotContainsString('>Mes commandes</a>', $page);
     }
 
     public function testErrorPages(): void
@@ -129,10 +133,38 @@ class ViewsTest extends TestCase
         $this->assertStringContainsString('Accès refusé (403)', $this->render('errors/403', []));
     }
 
+    public function testCatalogueKeepsFiltersInLinks(): void
+    {
+        $this->view->set(['current_user' => $this->client()]);
+        $filtres = ['q' => '', 'categorie' => '1', 'dispo' => '', 'tri' => 'prix', 'ordre' => ''];
+        $html = $this->render('boutique/catalogue', [
+            'produits' => (new Produit($this->db))->lister($filtres, 3, 3),
+            'total' => 8, 'page' => 2, 'nombreDePages' => 3,
+            'filtres' => $filtres, 'categories' => (new Categorie($this->db))->lister(),
+        ]);
+
+        $this->assertStringContainsString('<option value="1" selected>', $html);
+        $this->assertStringContainsString('Page 2 sur 3', $html);
+        $this->assertStringContainsString('href="/produits?categorie=1&amp;tri=prix&amp;page=1"', $html);
+
+        $vide = ['q' => self::XSS, 'categorie' => '', 'dispo' => '', 'tri' => '', 'ordre' => ''];
+        $html = $this->render('boutique/catalogue', ['produits' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => $vide, 'categories' => []]);
+        $this->assertStringContainsString('Aucun produit ne correspond à votre recherche.', $html);
+    }
+
     public function testAdminPages(): void
     {
         $admin = $this->admin();
         $this->view->set(['current_user' => $admin]);
+        $categories = (new Categorie($this->db))->lister();
+
+        $filtres = ['q' => '', 'categorie' => '', 'dispo' => '', 'tri' => 'stock', 'ordre' => 'asc'];
+        $html = $this->render('admin/produits', [
+            'produits' => (new Produit($this->db))->lister($filtres, 0, 20), 'total' => 30, 'page' => 1, 'nombreDePages' => 2,
+            'filtres' => $filtres, 'categories' => $categories,
+        ]);
+        $this->assertStringContainsString('Stock ▲', $html);
+        $this->assertStringContainsString('href="/admin/produits?tri=stock&amp;ordre=desc"', $html);
 
         $client = $this->client();
         $filtres = ['q' => '', 'role' => '', 'tri' => '', 'ordre' => ''];

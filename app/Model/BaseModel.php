@@ -57,4 +57,19 @@ abstract class BaseModel extends ActiveRecord
 
         return $this;
     }
+
+    /**
+     * Correction de la librairie : une colonne « table.colonne » (ex. produit.nom)
+     * doit être écrite "produit"."nom" en SQL, sinon SQLite ne trouve rien.
+     *
+     * @return string
+     */
+    public function escapeIdentifier(string $name)
+    {
+        if (preg_match('/^\w+\.\w+$/', $name) === 1) {
+            return $this->escapeIdentifierPath($name);
+        }
+
+        return (string) parent::escapeIdentifier($name);
+    }
 }
