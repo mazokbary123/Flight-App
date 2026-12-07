@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Utils\Config;
-use App\Utils\DatabaseFactory;
 use flight\Engine;
 
 /**
- * Welcome page controller — canonical controller example for the skeleton.
- *
- * No Flight:: facade. No $_ENV. Inject what you need.
+ * Page d'accueil quand aucune base n'est configurée (voir routes.php).
+ * Avec une base, « / » est la page d'accueil de la boutique (Boutique\AccueilController).
  */
 class HomeController
 {
@@ -21,9 +19,6 @@ class HomeController
     /** @var Config */
     private $config;
 
-    /**
-     * @param Engine $app
-     */
     public function __construct(Engine $app, Config $config)
     {
         $this->app = $app;
@@ -32,14 +27,6 @@ class HomeController
 
     public function index(): void
     {
-        // Avec une base de données, l'application démarre sur la connexion.
-        // GuestMiddleware renvoie ensuite un utilisateur déjà connecté vers /account.
-        if (DatabaseFactory::isEnabled($this->config)) {
-            $this->app->redirect('/login');
-            return;
-        }
-
-        // Sans base (authentification indisponible) : page d'accueil du skeleton.
         $this->app->render('welcome', [
             'message' => 'You are gonna do great things!',
             'env' => $this->config->env(),

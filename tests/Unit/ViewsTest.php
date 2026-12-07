@@ -108,11 +108,19 @@ class ViewsTest extends TestCase
     {
         $client = $this->client();
         $this->view->set(['current_user' => $client]);
-        $this->assertStringNotContainsString('/admin/', $this->render('account/index', ['user' => $client]));
+        $home = $this->render('home', ['user' => $client]);
+        $this->assertStringContainsString('href="/">Accueil</a>', $home);
+        $this->assertStringNotContainsString('/admin/', $home);
 
         $admin = $this->admin();
         $this->view->set(['current_user' => $admin]);
-        $this->assertStringContainsString('href="/admin/utilisateurs"', $this->render('account/index', ['user' => $admin]));
+        $home = $this->render('home', ['user' => $admin]);
+        $this->assertStringContainsString('href="/admin/utilisateurs"', $home);
+
+        // Menu admin : pas de liens du menu client
+        $page = $this->render('errors/403', []);
+        $this->assertStringContainsString('href="/admin/utilisateurs">Autorisations</a>', $page);
+        $this->assertStringNotContainsString('>Accueil</a>', $page);
     }
 
     public function testErrorPages(): void

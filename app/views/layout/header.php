@@ -80,17 +80,24 @@
 </head>
 <body>
     <header>
-        <a class="brand" href="<?= $e($base_url) ?>">Flight-App</a>
+        <a class="brand" href="<?= $e($base_url) ?>">Flight-App · Boutique</a>
         <nav>
             <?php if ($current_user !== null): ?>
                 <?php if ($current_user->isAdmin()): ?>
+                    <!-- Menu administrateur -->
                     <a href="<?= $e($url('admin/utilisateurs')) ?>">Autorisations</a>
+                <?php else: ?>
+                    <!-- Menu client -->
+                    <a href="<?= $e($url('')) ?>">Accueil</a>
                 <?php endif; ?>
                 <a href="<?= $e($url('account')) ?>">Mon compte</a>
                 <form method="post" action="<?= $e($url('logout')) ?>">
                     <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
                     <button type="submit" class="link-button">Se déconnecter</button>
                 </form>
+            <?php else: ?>
+                <a href="<?= $e($url('login')) ?>">Connexion</a>
+                <a href="<?= $e($url('register')) ?>">Créer un compte</a>
             <?php endif; ?>
         </nav>
     </header>

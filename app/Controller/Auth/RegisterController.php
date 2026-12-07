@@ -56,7 +56,7 @@ class RegisterController extends BaseController
         }
 
         $this->auth->login($user);
-        $this->app->redirect('/account');
+        $this->app->redirect('/');
     }
 
     /** null si la contrainte UNIQUE refuse un doublon (double envoi simultané). */

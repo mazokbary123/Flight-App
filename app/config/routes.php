@@ -13,6 +13,7 @@ use App\Controller\Auth\LoginController;
 use App\Controller\Auth\PasswordResetController;
 use App\Controller\Auth\RegisterController;
 use App\Controller\Auth\UtilisateurController;
+use App\Controller\Boutique\AccueilController;
 use App\Controller\HomeController;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
@@ -23,10 +24,9 @@ use App\Utils\DatabaseFactory;
 use flight\net\Router;
 
 $router->group('', function (Router $router) use ($config) {
-    $router->get('/', [HomeController::class, 'index']);
-
-    // L'authentification nécessite une base de données
+    // Sans base de données : simple page d'accueil (pas de boutique possible)
     if (!DatabaseFactory::isEnabled($config)) {
+        $router->get('/', [HomeController::class, 'index']);
         return;
     }
 
@@ -45,6 +45,7 @@ $router->group('', function (Router $router) use ($config) {
 
         // ---------- Utilisateurs CONNECTÉS (client ou admin) ----------
         $router->group('', function (Router $router) {
+            $router->get('/', [AccueilController::class, 'index']);
             $router->get('/account', [AccountController::class, 'index']);
             $router->post('/logout', [LoginController::class, 'logout']);
 

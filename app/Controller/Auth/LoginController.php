@@ -41,7 +41,7 @@ class LoginController extends BaseController
 
         switch ($this->auth->attempt($email, $password, $this->app->request()->ip)) {
             case Auth::RESULT_OK:
-                $this->app->redirect('/account');
+                $this->app->redirect('/');
                 return;
             case Auth::RESULT_BLOCKED:
                 $this->fail($email, self::TOO_MANY_ATTEMPTS, 429);
