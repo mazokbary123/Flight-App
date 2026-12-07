@@ -85,7 +85,9 @@
             <?php if ($current_user !== null): ?>
                 <?php if ($current_user->isAdmin()): ?>
                     <!-- Menu administrateur -->
+                    <a href="<?= $e($url('admin/tableau-de-bord')) ?>">Tableau de bord</a>
                     <a href="<?= $e($url('admin/produits')) ?>">Produits</a>
+                    <a href="<?= $e($url('admin/corbeille')) ?>">Corbeille</a>
                     <a href="<?= $e($url('admin/commandes')) ?>">Commandes</a>
                     <a href="<?= $e($url('admin/utilisateurs')) ?>">Autorisations</a>
                 <?php else: ?>

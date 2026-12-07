@@ -17,6 +17,7 @@ use App\Controller\Boutique\AccueilController;
 use App\Controller\Boutique\CommandeController;
 use App\Controller\Boutique\PanierController;
 use App\Controller\Boutique\ProduitController;
+use App\Controller\Boutique\TableauBordController;
 use App\Controller\HomeController;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
@@ -71,6 +72,9 @@ $router->group('', function (Router $router) use ($config) {
 
             // ---------- ADMINISTRATEURS seulement ----------
             $router->group('/admin', function (Router $router) {
+                // Tableau de bord (besoin 8)
+                $router->get('/tableau-de-bord', [TableauBordController::class, 'index']);
+
                 // Produits (CRUD)
                 $router->get('/produits', [ProduitController::class, 'adminListe']);
                 $router->get('/produits/nouveau', [ProduitController::class, 'formulaireCreation']);
@@ -78,6 +82,11 @@ $router->group('', function (Router $router) use ($config) {
                 $router->get('/produits/@id:[0-9]+/modifier', [ProduitController::class, 'formulaireModification']);
                 $router->post('/produits/@id:[0-9]+', [ProduitController::class, 'modifier']);
                 $router->post('/produits/@id:[0-9]+/supprimer', [ProduitController::class, 'supprimer']);
+
+                // Corbeille (besoin 7)
+                $router->get('/corbeille', [ProduitController::class, 'corbeille']);
+                $router->post('/produits/@id:[0-9]+/restaurer', [ProduitController::class, 'restaurer']);
+                $router->post('/produits/@id:[0-9]+/supprimer-definitivement', [ProduitController::class, 'supprimerDefinitivement']);
 
                 // Commandes
                 $router->get('/commandes', [CommandeController::class, 'adminListe']);
