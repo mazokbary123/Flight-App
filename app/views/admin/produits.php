@@ -6,7 +6,10 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Administ
 ?>
 <div class="page-head">
     <h1>Produits</h1>
-    <a class="button" href="<?= $e($url('admin/produits/nouveau')) ?>">Nouveau produit</a>
+    <div>
+        <a href="<?= $e($url('admin/corbeille')) ?>">Corbeille</a>
+        <a class="button" href="<?= $e($url('admin/produits/nouveau')) ?>">Nouveau produit</a>
+    </div>
 </div>
 
 <form class="filters" method="get" action="<?= $e($url('admin/produits')) ?>">
