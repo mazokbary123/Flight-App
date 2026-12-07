@@ -120,6 +120,7 @@ class ViewsTest extends TestCase
         $this->view->set(['current_user' => $admin]);
         $home = $this->render('home', ['user' => $admin, 'nouveautes' => []]);
         $this->assertStringContainsString('href="/admin/utilisateurs"', $home);
+        $this->assertStringContainsString('href="/admin/corbeille"', $home);
 
         // Menu admin : pas de liens client (Catalogue, Panier, Mes commandes)
         $page = $this->render('errors/403', []);
@@ -234,6 +235,21 @@ class ViewsTest extends TestCase
 
         $html = $this->render('admin/commandes', ['commandes' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => ['q' => '', 'statut' => 'annulee', 'tri' => '', 'ordre' => '']]);
         $this->assertStringContainsString('Aucune commande', $html);
+
+        $html = $this->render('admin/corbeille', ['produits' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1]);
+        $this->assertStringContainsString('La corbeille est vide.', $html);
+
+        $p = new Produit($this->db);
+        $p->trouver(1);
+        $p->supprimer();
+        $html = $this->render('admin/corbeille', [
+            'produits' => (new Produit($this->db))->listerCorbeille(0, 10),
+            'total' => 1, 'page' => 1, 'nombreDePages' => 1,
+            'erreur' => self::XSS,
+        ]);
+        $this->assertStringContainsString('/restaurer', $html);
+        $this->assertStringContainsString('/supprimer-definitivement', $html);
+        $this->assertStringContainsString('data-confirm', $html);
 
         $client = $this->client();
         $filtres = ['q' => '', 'role' => '', 'tri' => '', 'ordre' => ''];

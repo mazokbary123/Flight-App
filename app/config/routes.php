@@ -79,6 +79,11 @@ $router->group('', function (Router $router) use ($config) {
                 $router->post('/produits/@id:[0-9]+', [ProduitController::class, 'modifier']);
                 $router->post('/produits/@id:[0-9]+/supprimer', [ProduitController::class, 'supprimer']);
 
+                // Corbeille (besoin 7)
+                $router->get('/corbeille', [ProduitController::class, 'corbeille']);
+                $router->post('/produits/@id:[0-9]+/restaurer', [ProduitController::class, 'restaurer']);
+                $router->post('/produits/@id:[0-9]+/supprimer-definitivement', [ProduitController::class, 'supprimerDefinitivement']);
+
                 // Commandes
                 $router->get('/commandes', [CommandeController::class, 'adminListe']);
                 $router->post('/commandes/@id:[0-9]+/statut', [CommandeController::class, 'changerStatut']);

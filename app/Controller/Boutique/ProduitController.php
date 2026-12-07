@@ -6,6 +6,7 @@ namespace App\Controller\Boutique;
 
 use App\Controller\BaseController;
 use App\Model\Boutique\Categorie;
+use App\Model\Boutique\JournalAction;
 use App\Model\Boutique\PanierLigne;
 use App\Model\Boutique\Produit;
 use App\Utils\Auth;
@@ -136,23 +137,81 @@ class ProduitController extends BaseController
         $this->app->redirect('/produits/' . $produit->id);
     }
 
-    /** POST /admin/produits/@id/supprimer */
+    /** POST /admin/produits/@id/supprimer : suppression logique (le produit part en corbeille) */
     public function supprimer(string $id): void
     {
+        $admin = $this->auth->user();
         $produit = new Produit($this->db);
-        if (!$produit->trouver((int) $id)) {
+        if ($admin === null || !$produit->trouver((int) $id)) {
             $this->notFound('Ce produit n\'existe pas.');
             return;
         }
 
-        if ($produit->estDejaCommande()) {
-            $erreurs = ['general' => 'Ce produit figure dans des commandes : il ne peut pas être supprimé. Mettez son stock à 0 pour arrêter sa vente.'];
-            $this->afficherFormulaire($produit, $this->valeursDe($produit), $erreurs, 409);
+        $produit->supprimer();
+        (new JournalAction($this->db))->enregistrer('produit', $produit->id, 'suppression', $admin->id, $produit->nom);
+        $this->app->redirect('/admin/produits');
+    }
+
+    // ===================== CORBEILLE (besoin 7) =====================
+
+    private const CORBEILLE_PAR_PAGE = 12;
+
+    /** GET /admin/corbeille */
+    public function corbeille(): void
+    {
+        $produitModel = new Produit($this->db);
+        $total = $produitModel->compterCorbeille();
+        $nombreDePages = $this->nombreDePages($total, self::CORBEILLE_PAR_PAGE);
+        $page = $this->pageDemandee($nombreDePages);
+
+        $this->app->render('admin/corbeille', [
+            'produits' => $produitModel->listerCorbeille(($page - 1) * self::CORBEILLE_PAR_PAGE, self::CORBEILLE_PAR_PAGE),
+            'total' => $total,
+            'page' => $page,
+            'nombreDePages' => $nombreDePages,
+        ]);
+    }
+
+    /** POST /admin/produits/@id/restaurer */
+    public function restaurer(string $id): void
+    {
+        $admin = $this->auth->user();
+        $produit = new Produit($this->db);
+        if ($admin === null || !$produit->trouverSupprime((int) $id)) {
+            $this->notFound('Ce produit n\'existe pas dans la corbeille.');
             return;
         }
 
-        $produit->supprimer();
+        $produit->restaurer();
+        (new JournalAction($this->db))->enregistrer('produit', $produit->id, 'restauration', $admin->id, $produit->nom);
         $this->app->redirect('/admin/produits');
+    }
+
+    /** POST /admin/produits/@id/supprimer-definitivement */
+    public function supprimerDefinitivement(string $id): void
+    {
+        $admin = $this->auth->user();
+        $produit = new Produit($this->db);
+        if ($admin === null || !$produit->trouverSupprime((int) $id)) {
+            $this->notFound('Ce produit n\'existe pas dans la corbeille.');
+            return;
+        }
+
+        if ($produit->estDejaCommande()) {
+            $this->renderWithStatus('admin/corbeille', [
+                'produits' => (new Produit($this->db))->listerCorbeille(0, self::CORBEILLE_PAR_PAGE),
+                'total' => (new Produit($this->db))->compterCorbeille(),
+                'page' => 1,
+                'nombreDePages' => 1,
+                'erreur' => 'Ce produit figure dans des commandes : il ne peut pas être supprimé définitivement.',
+            ], 409);
+            return;
+        }
+
+        $nom = $produit->nom;
+        $produit->supprimerDefinitivement();
+        (new JournalAction($this->db))->enregistrer('produit', (int) $id, 'suppression_definitive', $admin->id, $nom);
+        $this->app->redirect('/admin/corbeille');
     }
 
     // ===================== API JSON =====================

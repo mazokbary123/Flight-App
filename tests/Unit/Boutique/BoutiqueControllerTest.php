@@ -237,8 +237,9 @@ class BoutiqueControllerTest extends AuthTestCase
         $this->assertSame(30, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit'));
     }
 
-    public function testProductCreateUpdateDelete(): void
+    public function testProductCreateUpdateSoftDelete(): void
     {
+        $this->connecter('admin@gmail.com');
         $this->post(['nom' => 'Lampe solaire', 'categorie_id' => '3', 'prix' => '45000', 'stock' => '0', 'description' => '']);
         $this->app->expects($this->exactly(3))->method('redirect')
             ->withConsecutive(['/produits/31'], ['/produits/31'], ['/admin/produits']);
@@ -250,17 +251,66 @@ class BoutiqueControllerTest extends AuthTestCase
         $this->assertSame(50000, (int) $this->db->fetchField('SELECT prix FROM produit WHERE id = 31'));
 
         $this->produits()->supprimer('31');
-        $this->assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit WHERE id = 31'));
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit WHERE id = 31'), 'le produit reste en base');
+        $this->assertNotNull($this->db->fetchField('SELECT supprime_le FROM produit WHERE id = 31'), 'supprime_le est renseigné');
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM journal_action WHERE ligne_id = 31 AND action = ?', ['suppression']));
     }
 
-    public function testOrderedProductIsNotDeleted(): void
+    // ===================== Besoin 7 : suppression =====================
+
+    public function testRestoreFromTrash(): void
     {
+        $this->connecter('admin@gmail.com');
+
+        $this->post(['nom' => 'Lampe solaire', 'categorie_id' => '3', 'prix' => '45000', 'stock' => '0', 'description' => '']);
+        $this->produits()->creer();
+        $this->produits()->supprimer('31');
+        $this->assertNotNull($this->db->fetchField('SELECT supprime_le FROM produit WHERE id = 31'));
+
+        $this->app->expects($this->atLeastOnce())->method('redirect');
+        $this->produits()->restaurer('31');
+        $this->assertNull($this->db->fetchField('SELECT supprime_le FROM produit WHERE id = 31'));
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM journal_action WHERE ligne_id = 31 AND action = ?', ['restauration']));
+    }
+
+    public function testPermanentDeleteFromTrash(): void
+    {
+        $this->connecter('admin@gmail.com');
+
+        $this->post(['nom' => 'Lampe solaire', 'categorie_id' => '3', 'prix' => '45000', 'stock' => '0', 'description' => '']);
+        $this->produits()->creer();
+        $this->produits()->supprimer('31');
+
+        $this->app->expects($this->atLeastOnce())->method('redirect');
+        $this->produits()->supprimerDefinitivement('31');
+        $this->assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit WHERE id = 31'));
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM journal_action WHERE ligne_id = 31 AND action = ?', ['suppression_definitive']));
+    }
+
+    public function testPermanentDeleteBlockedForOrderedProduct(): void
+    {
+        $this->connecter('admin@gmail.com');
         $this->commandeDe($this->createUser('alice@example.com'));
+        $this->db->runQuery('UPDATE produit SET supprime_le = datetime(\'now\') WHERE id = 1');
+
         $this->app->expects($this->never())->method('redirect');
-
-        $this->produits()->supprimer('1');
-
+        $this->produits()->supprimerDefinitivement('1');
         $this->assertSame(409, $this->response->status());
         $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit WHERE id = 1'));
+    }
+
+    public function testRestoreNonDeletedProductReturns404(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $this->app->expects($this->once())->method('render')->with('errors/404');
+        $this->produits()->restaurer('1');
+        $this->assertSame(404, $this->response->status());
+    }
+
+    public function testSoftDeleteLogsAction(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $this->produits()->supprimer('2');
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM journal_action WHERE table_cible = ? AND action = ?', ['produit', 'suppression']));
     }
 }
