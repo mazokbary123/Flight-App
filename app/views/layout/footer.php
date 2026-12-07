@@ -9,6 +9,15 @@
                 });
             });
         });
+
+        // Formulaire avec data-confirm : on demande confirmation avant d'envoyer (ex. supprimer)
+        document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+            form.addEventListener('submit', function (evenement) {
+                if (!confirm(form.getAttribute('data-confirm'))) {
+                    evenement.preventDefault();
+                }
+            });
+        });
     </script>
 </body>
 </html>

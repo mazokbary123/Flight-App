@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Model\Boutique;
 
 use App\Model\BaseModel;
+use App\Utils\Token;
 
 class Produit extends BaseModel
 {
@@ -69,7 +70,43 @@ class Produit extends BaseModel
         return $this->isHydrated();
     }
 
+    /** $donnees : nom, categorie_id, prix, stock, description (déjà vérifiées par BoutiqueValidator) */
+    public function creer(array $donnees): void
+    {
+        $this->remplir($donnees);
+        $this->cree_le = Token::now();
+        $this->modifie_le = Token::now();
+        $this->insert();
+    }
+
+    public function modifier(array $donnees): void
+    {
+        $this->remplir($donnees);
+        $this->modifie_le = Token::now();
+        $this->update();
+    }
+
+    public function supprimer(): void
+    {
+        $this->delete();
+    }
+
+    /** Un autre produit porte-t-il déjà ce nom ? */
+    public function nomExiste(string $nom, int $saufId): bool
+    {
+        return $this->newQuery()->eq('nom', $nom)->ne('id', $saufId)->count() > 0;
+    }
+
     // ===================== OUTILS =====================
+
+    private function remplir(array $donnees): void
+    {
+        $this->nom = $donnees['nom'];
+        $this->categorie_id = $donnees['categorie_id'];
+        $this->prix = $donnees['prix'];
+        $this->stock = $donnees['stock'];
+        $this->description = $donnees['description'];
+    }
 
     private function avecCategorie(): self
     {

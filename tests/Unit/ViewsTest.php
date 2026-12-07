@@ -166,6 +166,7 @@ class ViewsTest extends TestCase
 
         $this->assertStringContainsString('href="/produits?categorie=1&amp;page=2">← Retour au catalogue', $html);
         $this->assertStringContainsString('Dans la même catégorie', $html);
+        $this->assertStringNotContainsString('/modifier', $html, 'bouton Modifier réservé à l\'admin');
     }
 
     public function testAdminPages(): void
@@ -181,6 +182,19 @@ class ViewsTest extends TestCase
         ]);
         $this->assertStringContainsString('Stock ▲', $html);
         $this->assertStringContainsString('href="/admin/produits?tri=stock&amp;ordre=desc"', $html);
+
+        $html = $this->render('admin/produit_form', [
+            'produit' => null, 'categories' => $categories, 'erreurs' => ['prix' => self::XSS],
+            'valeurs' => ['nom' => self::XSS, 'categorie_id' => '2', 'prix' => 'abc', 'stock' => '0', 'description' => ''],
+        ]);
+        $this->assertStringContainsString('<option value="2" selected>', $html);
+        $this->assertStringContainsString('value="abc"', $html);
+        $this->assertStringNotContainsString('/supprimer', $html, 'pas de bouton Supprimer à la création');
+
+        $produit = new Produit($this->db);
+        $produit->trouver(1);
+        $html = $this->render('admin/produit_form', ['produit' => $produit, 'categories' => $categories, 'erreurs' => [], 'valeurs' => ['nom' => 'x', 'categorie_id' => '1', 'prix' => '1', 'stock' => '1', 'description' => '']]);
+        $this->assertStringContainsString('action="/admin/produits/1/supprimer"', $html);
 
         $client = $this->client();
         $filtres = ['q' => '', 'role' => '', 'tri' => '', 'ordre' => ''];

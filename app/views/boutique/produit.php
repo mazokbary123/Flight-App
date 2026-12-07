@@ -8,6 +8,9 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Catalogu
 <div class="card">
     <div class="page-head">
         <h1><?= $e($produit->nom) ?></h1>
+        <?php if ($current_user->isAdmin()): ?>
+            <a class="button secondary" href="<?= $e($url('admin/produits/' . $produit->id . '/modifier')) ?>">Modifier</a>
+        <?php endif; ?>
     </div>
 
     <p class="muted">Catégorie : <?= $e($produit->categorie_nom) ?></p>

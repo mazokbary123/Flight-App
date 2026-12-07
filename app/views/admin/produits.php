@@ -4,7 +4,10 @@ $title = 'Produits';
 require __DIR__ . '/../layout/header.php';
 $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Administration : produits' => null]]);
 ?>
-<h1>Produits</h1>
+<div class="page-head">
+    <h1>Produits</h1>
+    <a class="button" href="<?= $e($url('admin/produits/nouveau')) ?>">Nouveau produit</a>
+</div>
 
 <form class="filters" method="get" action="<?= $e($url('admin/produits')) ?>">
     <input type="search" name="q" value="<?= $e($filtres['q']) ?>" placeholder="Nom du produit…">
@@ -31,6 +34,7 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Administ
             <th>Catégorie</th>
             <th class="right"><?php $this->render('layout/lien_tri', ['chemin' => 'admin/produits', 'filtres' => $filtres, 'colonne' => 'prix', 'titre' => 'Prix']); ?></th>
             <th class="right"><?php $this->render('layout/lien_tri', ['chemin' => 'admin/produits', 'filtres' => $filtres, 'colonne' => 'stock', 'titre' => 'Stock']); ?></th>
+            <th></th>
         </tr>
         <?php foreach ($produits as $produit): ?>
             <tr>
@@ -38,6 +42,7 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Administ
                 <td><?= $e($produit->categorie_nom) ?></td>
                 <td class="right"><?= $e($prix($produit->prix)) ?></td>
                 <td class="right"><?= $e($produit->stock) ?></td>
+                <td><a href="<?= $e($url('admin/produits/' . $produit->id . '/modifier')) ?>">Modifier</a></td>
             </tr>
         <?php endforeach; ?>
     </table>

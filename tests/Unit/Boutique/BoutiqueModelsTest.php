@@ -82,6 +82,27 @@ class BoutiqueModelsTest extends TestCase
         $this->assertNull($comptes[0]->mot_de_passe_hash);
     }
 
+    public function testProduitCrud(): void
+    {
+        $donnees = ['nom' => 'Lampe solaire', 'categorie_id' => 3, 'prix' => 45000, 'stock' => 0, 'description' => ''];
+        $produit = new Produit($this->db);
+        $produit->creer($donnees);
+        $id = $produit->id;
+        $this->assertSame(31, $id);
+
+        $this->assertTrue((new Produit($this->db))->nomExiste('Lampe solaire', 0));
+        $this->assertFalse((new Produit($this->db))->nomExiste('Lampe solaire', $id), 'son propre nom est permis');
+
+        $lu = new Produit($this->db);
+        $this->assertTrue($lu->trouver($id));
+        $this->assertSame('Maison', $lu->categorie_nom);
+        $lu->modifier(['prix' => 50000] + $donnees);
+        $this->assertSame(50000, (int) $this->db->fetchField('SELECT prix FROM produit WHERE id = ?', [$id]));
+
+        $lu->supprimer();
+        $this->assertFalse((new Produit($this->db))->trouver($id));
+    }
+
     public function testChangerRole(): void
     {
         $user = $this->client();

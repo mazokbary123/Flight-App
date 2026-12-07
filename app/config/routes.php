@@ -56,8 +56,13 @@ $router->group('', function (Router $router) use ($config) {
 
             // ---------- ADMINISTRATEURS seulement ----------
             $router->group('/admin', function (Router $router) {
-                // Produits
+                // Produits (CRUD)
                 $router->get('/produits', [ProduitController::class, 'adminListe']);
+                $router->get('/produits/nouveau', [ProduitController::class, 'formulaireCreation']);
+                $router->post('/produits', [ProduitController::class, 'creer']);
+                $router->get('/produits/@id:[0-9]+/modifier', [ProduitController::class, 'formulaireModification']);
+                $router->post('/produits/@id:[0-9]+', [ProduitController::class, 'modifier']);
+                $router->post('/produits/@id:[0-9]+/supprimer', [ProduitController::class, 'supprimer']);
 
                 // Autorisations (rôles)
                 $router->get('/utilisateurs', [UtilisateurController::class, 'liste']);

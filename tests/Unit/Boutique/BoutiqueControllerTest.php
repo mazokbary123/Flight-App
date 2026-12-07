@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Boutique;
 
 use App\Controller\Auth\UtilisateurController;
+use App\Controller\Boutique\ProduitController;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
 use App\Model\Auth\User;
@@ -17,7 +18,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Tests\Unit\Auth\AuthTestCase;
 
 /**
- * Contrôleurs et middlewares : droits d'accès (besoin 2).
+ * Contrôleurs et middlewares de la boutique : droits, formulaires.
  */
 class BoutiqueControllerTest extends AuthTestCase
 {
@@ -61,6 +62,11 @@ class BoutiqueControllerTest extends AuthTestCase
         $this->auth->login($user);
 
         return $user;
+    }
+
+    private function produits(): ProduitController
+    {
+        return new ProduitController($this->app, $this->db);
     }
 
     // ===================== Besoin 2 : autorisation =====================
@@ -126,5 +132,39 @@ class BoutiqueControllerTest extends AuthTestCase
         (new UtilisateurController($this->app, $this->db, $this->auth))->changerRole((string) $client->id);
 
         $this->assertSame('admin', $this->db->fetchField('SELECT role FROM user WHERE id = ?', [$client->id]));
+    }
+
+    // ===================== Besoin 6 : formulaires =====================
+
+    public function testProductFormKeepsInputAndRefusesDuplicateName(): void
+    {
+        $existant = (string) $this->db->fetchField('SELECT nom FROM produit WHERE id = 1');
+        $this->post(['nom' => $existant, 'categorie_id' => '1', 'prix' => 'abc', 'stock' => '3', 'description' => '']);
+        $this->app->expects($this->once())->method('render')->with('admin/produit_form', $this->callback(
+            static function (array $data): bool {
+                return $data['valeurs']['prix'] === 'abc' && isset($data['erreurs']['prix'], $data['erreurs']['nom']);
+            }
+        ));
+
+        $this->produits()->creer();
+
+        $this->assertSame(422, $this->response->status());
+        $this->assertSame(30, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit'));
+    }
+
+    public function testProductCreateUpdateDelete(): void
+    {
+        $this->post(['nom' => 'Lampe solaire', 'categorie_id' => '3', 'prix' => '45000', 'stock' => '0', 'description' => '']);
+        $this->app->expects($this->exactly(3))->method('redirect')
+            ->withConsecutive(['/produits/31'], ['/produits/31'], ['/admin/produits']);
+
+        $this->produits()->creer();
+
+        $this->post(['nom' => 'Lampe solaire', 'categorie_id' => '3', 'prix' => '50000', 'stock' => '2', 'description' => 'LED']);
+        $this->produits()->modifier('31');
+        $this->assertSame(50000, (int) $this->db->fetchField('SELECT prix FROM produit WHERE id = 31'));
+
+        $this->produits()->supprimer('31');
+        $this->assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit WHERE id = 31'));
     }
 }
