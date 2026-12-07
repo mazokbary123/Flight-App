@@ -116,7 +116,69 @@ class BoutiqueModelsTest extends TestCase
         $this->assertSame(50000, (int) $this->db->fetchField('SELECT prix FROM produit WHERE id = ?', [$id]));
 
         $lu->supprimer();
-        $this->assertFalse((new Produit($this->db))->trouver($id));
+        $this->assertFalse((new Produit($this->db))->trouver($id), 'trouver ne retourne plus un produit supprimé');
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit WHERE id = ?', [$id]), 'le produit reste en base');
+    }
+
+    public function testSoftDeleteAndRestore(): void
+    {
+        $donnees = ['nom' => 'Lampe solaire', 'categorie_id' => 3, 'prix' => 45000, 'stock' => 5, 'description' => ''];
+        $produit = new Produit($this->db);
+        $produit->creer($donnees);
+
+        $produit->supprimer();
+        $this->assertFalse((new Produit($this->db))->trouver($produit->id));
+        $this->assertTrue((new Produit($this->db))->trouverSupprime($produit->id));
+
+        $supprime = new Produit($this->db);
+        $supprime->trouverSupprime($produit->id);
+        $supprime->restaurer();
+        $this->assertTrue((new Produit($this->db))->trouver($produit->id));
+        $this->assertFalse((new Produit($this->db))->trouverSupprime($produit->id));
+    }
+
+    public function testPermanentDelete(): void
+    {
+        $donnees = ['nom' => 'Lampe solaire', 'categorie_id' => 3, 'prix' => 45000, 'stock' => 0, 'description' => ''];
+        $produit = new Produit($this->db);
+        $produit->creer($donnees);
+        $id = $produit->id;
+
+        $produit->supprimer();
+        $supprime = new Produit($this->db);
+        $supprime->trouverSupprime($id);
+        $supprime->supprimerDefinitivement();
+        $this->assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit WHERE id = ?', [$id]));
+    }
+
+    public function testCorbeilleListAndCount(): void
+    {
+        $produit = new Produit($this->db);
+        $this->assertSame(0, $produit->compterCorbeille());
+
+        $p1 = new Produit($this->db);
+        $p1->trouver(1);
+        $p1->supprimer();
+
+        $p2 = new Produit($this->db);
+        $p2->trouver(2);
+        $p2->supprimer();
+
+        $corbeille = new Produit($this->db);
+        $this->assertSame(2, $corbeille->compterCorbeille());
+        $this->assertCount(2, $corbeille->listerCorbeille(0, 10));
+    }
+
+    public function testSoftDeleteExcludesFromListAndCount(): void
+    {
+        $filtres = $this->filtresProduit();
+        $avant = (new Produit($this->db))->compter($filtres);
+
+        $produit = new Produit($this->db);
+        $produit->trouver(1);
+        $produit->supprimer();
+
+        $this->assertSame($avant - 1, (new Produit($this->db))->compter($filtres));
     }
 
     public function testOrderedProductCannotBeDeleted(): void
@@ -128,6 +190,18 @@ class BoutiqueModelsTest extends TestCase
         $produit = new Produit($this->db);
         $produit->trouver(1);
         $this->assertTrue($produit->estDejaCommande());
+    }
+
+    public function testJournalAction(): void
+    {
+        $admin = $this->admin();
+        $journal = new \App\Model\Boutique\JournalAction($this->db);
+        $journal->enregistrer('produit', 1, 'suppression', $admin->id, 'T-shirt coton blanc');
+
+        $actions = (new \App\Model\Boutique\JournalAction($this->db))->deLigne('produit', 1);
+        $this->assertCount(1, $actions);
+        $this->assertSame('suppression', $actions[0]->action);
+        $this->assertSame('admin@gmail.com', $actions[0]->auteur_email);
     }
 
     public function testPasserCommandeDecrementsStockAndEmptiesCart(): void
