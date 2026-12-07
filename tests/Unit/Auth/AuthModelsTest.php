@@ -9,6 +9,7 @@ use App\Model\Auth\User;
 use App\Utils\Token;
 use PDO;
 use PHPUnit\Framework\TestCase;
+use Tests\Unit\TestDatabase;
 
 /**
  * Modèles d'authentification (besoin 1) sur une base SQLite en mémoire
@@ -21,10 +22,7 @@ class AuthModelsTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->pdo = new PDO('sqlite::memory:');
-        $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $sql = (string) file_get_contents(dirname(__DIR__, 3) . '/migrations/20261205193000_create_auth_tables.sql');
-        $this->pdo->exec($sql);
+        $this->pdo = TestDatabase::create();
     }
 
     private function createUser(string $email = 'Alice@Example.com', string $password = 'secret-123'): User

@@ -14,14 +14,9 @@ use flight\Engine;
  */
 class AuthMiddleware
 {
-    /** @var Engine */
-    private $app;
-
-    /** @var Auth */
-    private $auth;
-
-    /** @var Config */
-    private $config;
+    private Engine $app;
+    private Auth $auth;
+    private Config $config;
 
     public function __construct(Engine $app, Auth $auth, Config $config)
     {
@@ -30,12 +25,16 @@ class AuthMiddleware
         $this->config = $config;
     }
 
-    /**
-     * @param array<string,mixed> $params
-     */
     public function before(array $params): void
     {
         if ($this->auth->check()) {
+            return;
+        }
+
+        // Route d'API : réponse JSON 401, pas une redirection vers une page HTML
+        if (strpos($this->app->request()->url, '/api/') === 0) {
+            $this->app->response()->header('Content-Type', 'application/json; charset=utf-8');
+            $this->app->halt(401, (string) json_encode(['erreur' => 'Connexion requise.']));
             return;
         }
 

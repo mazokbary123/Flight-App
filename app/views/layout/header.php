@@ -1,14 +1,5 @@
 <?php
-/**
- * Haut de chaque page : <head> et menu. Fermé par layout/footer.php.
- *
- * @var callable $e
- * @var string $title          défini par la page avant le require
- * @var string $base_url
- * @var string $csp_nonce
- * @var string $csrf_token
- * @var \App\Model\Auth\User|null $current_user
- */
+// Haut de chaque page : styles + menu. Le menu dépend du rôle (les liens admin ne s'affichent que pour un admin).
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -26,56 +17,81 @@
                background: var(--bg); color: var(--text); line-height: 1.5; }
         a { color: var(--accent); }
 
-        /* En-tête */
-        header { display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1.5rem;
+        /* En-tête et menu */
+        header { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0.75rem 1.5rem;
                  background: var(--panel); border-bottom: 1px solid var(--border); }
         header .brand { font-weight: 700; color: var(--text); text-decoration: none; margin-right: auto; }
+        header nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: center; }
         header form { margin: 0; }
 
         /* Mise en page */
-        main { max-width: 720px; margin: 2.5rem auto; padding: 0 1rem; }
-        .narrow { max-width: 420px; margin-left: auto; margin-right: auto; }
+        main { max-width: 960px; margin: 1.5rem auto 3rem; padding: 0 1rem; }
+        .narrow { max-width: 460px; margin-left: auto; margin-right: auto; }
         .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
-                padding: 1.5rem; margin-bottom: 1rem; }
+                padding: 1.25rem; margin-bottom: 1rem; }
         h1 { margin: 0 0 1rem; font-size: 1.5rem; }
         h2 { margin: 0 0 0.5rem; font-size: 1.15rem; }
         .muted { color: var(--muted); font-size: 0.9rem; }
         .center { text-align: center; }
+        .right { text-align: right; }
+        .breadcrumb { font-size: 0.9rem; color: var(--muted); margin-bottom: 1rem; }
+        .breadcrumb a { color: var(--muted); }
+        .page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .page-head h1 { margin: 0; }
 
         /* Erreur affichée dans un formulaire */
         .alert-error { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid #fecaca; border-radius: 6px; background: #fef2f2; }
 
         /* Formulaires */
         form.stack { display: flex; flex-direction: column; gap: 1rem; }
+        form.inline { display: inline-flex; gap: 0.4rem; align-items: center; margin: 0; }
         .field { display: flex; flex-direction: column; gap: 0.25rem; }
         .field label { font-weight: 600; }
-        .field input { padding: 0.55rem 0.7rem; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
-        .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-        .field input[aria-invalid="true"] { border-color: var(--danger); }
+        input, select, textarea { padding: 0.45rem 0.6rem; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; background: #fff; }
+        input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+        [aria-invalid="true"] { border-color: var(--danger); }
+        input.qty { width: 5rem; }
         .hint { color: var(--muted); font-size: 0.85rem; }
         .error { color: var(--danger); font-size: 0.9rem; }
         .actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-        .button { background: var(--accent); color: #fff; border: 0; border-radius: 6px;
-                  padding: 0.6rem 1.2rem; font: inherit; font-weight: 600; cursor: pointer; }
+        .button { display: inline-block; background: var(--accent); color: #fff; border: 0; border-radius: 6px;
+                  padding: 0.5rem 1rem; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+        .button.secondary { background: #fff; color: var(--text); border: 1px solid #d1d5db; }
+        .button.danger { background: var(--danger); }
         .button:disabled { opacity: 0.6; cursor: wait; }
         .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--accent);
                        text-decoration: underline; cursor: pointer; }
 
-        /* Divers */
-        ul.posts { list-style: none; padding: 0; margin: 0; }
-        ul.posts li { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+        /* Listes */
+        .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
+        .filters input[type="search"] { flex: 1 1 14rem; }
+        table { width: 100%; border-collapse: collapse; background: var(--panel); }
+        th, td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+        th a { color: var(--text); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+        .grid .card { margin: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+        .price { font-weight: 700; }
+        .badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; background: #eef2ff; font-size: 0.85rem; }
+        .badge.out { background: #fee2e2; }
+        .pagination { display: flex; gap: 0.75rem; align-items: center; justify-content: center; margin-top: 1rem; }
+        .empty { padding: 2rem; text-align: center; }
         code { background: #f3f4f6; padding: 0.1rem 0.35rem; border-radius: 4px; }
     </style>
 </head>
 <body>
     <header>
         <a class="brand" href="<?= $e($base_url) ?>">Flight-App</a>
-        <?php if ($current_user !== null): ?>
-            <a href="<?= $e($base_url) ?>account">Mon compte</a>
-            <form method="post" action="<?= $e($base_url) ?>logout">
-                <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
-                <button type="submit" class="link-button">Se déconnecter</button>
-            </form>
-        <?php endif; ?>
+        <nav>
+            <?php if ($current_user !== null): ?>
+                <?php if ($current_user->isAdmin()): ?>
+                    <a href="<?= $e($url('admin/utilisateurs')) ?>">Autorisations</a>
+                <?php endif; ?>
+                <a href="<?= $e($url('account')) ?>">Mon compte</a>
+                <form method="post" action="<?= $e($url('logout')) ?>">
+                    <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
+                    <button type="submit" class="link-button">Se déconnecter</button>
+                </form>
+            <?php endif; ?>
+        </nav>
     </header>
     <main>

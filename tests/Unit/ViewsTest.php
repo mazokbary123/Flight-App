@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Model\Auth\User;
-use App\Model\Post;
 use App\Utils\ViewFactory;
 use flight\database\SimplePdo;
 use flight\template\View;
@@ -31,8 +30,7 @@ class ViewsTest extends TestCase
         $this->view = ViewFactory::configure(new View(dirname(__DIR__, 2) . '/app/views'), '/', 'nonce-123', 'test');
         $this->view->set(['csrf_token' => 'csrf-abc', 'current_user' => null]);
 
-        $this->db = new SimplePdo('sqlite::memory:');
-        $this->db->exec((string) file_get_contents(dirname(__DIR__, 2) . '/migrations/20261205193000_create_auth_tables.sql'));
+        $this->db = TestDatabase::create();
     }
 
     /**
@@ -101,21 +99,58 @@ class ViewsTest extends TestCase
         $this->assertStringNotContainsString('/logout', $html);
     }
 
-    public function testWelcomeAndPosts(): void
+    public function testWelcome(): void
     {
         $this->render('welcome', ['message' => self::XSS, 'env' => 'test', 'debug' => true]);
+    }
 
-        $post = new Post($this->db);
-        $post->id = 7;
-        $post->title = self::XSS;
-        $post->content = self::XSS;
-        $post->created_at = '2026-12-05 10:00:00';
+    public function testMenuDependsOnRole(): void
+    {
+        $client = $this->client();
+        $this->view->set(['current_user' => $client]);
+        $this->assertStringNotContainsString('/admin/', $this->render('account/index', ['user' => $client]));
 
-        $index = $this->render('posts/index', ['posts' => [$post]]);
-        $this->assertStringContainsString('href="/posts/7"', $index);
-        $this->assertStringContainsString('No posts yet.', $this->render('posts/index', ['posts' => []]));
+        $admin = $this->admin();
+        $this->view->set(['current_user' => $admin]);
+        $this->assertStringContainsString('href="/admin/utilisateurs"', $this->render('account/index', ['user' => $admin]));
+    }
 
-        $show = $this->render('posts/show', ['post' => $post]);
-        $this->assertStringContainsString('Created 2026-12-05 10:00:00', $show);
+    public function testErrorPages(): void
+    {
+        $this->assertStringContainsString('Page introuvable (404)', $this->render('errors/404', ['message' => self::XSS]));
+        $this->assertStringContainsString('Accès refusé (403)', $this->render('errors/403', []));
+    }
+
+    public function testAdminPages(): void
+    {
+        $admin = $this->admin();
+        $this->view->set(['current_user' => $admin]);
+
+        $client = $this->client();
+        $filtres = ['q' => '', 'role' => '', 'tri' => '', 'ordre' => ''];
+        $html = $this->render('admin/utilisateurs', [
+            'comptes' => (new User($this->db))->lister($filtres, 0, 20), 'total' => 2, 'page' => 1, 'nombreDePages' => 1,
+            'filtres' => $filtres, 'moi' => $admin, 'erreurs' => [$client->id => self::XSS],
+        ]);
+        $this->assertStringContainsString('action="/admin/utilisateurs/' . $client->id . '/role?page=1"', $html);
+        $this->assertStringNotContainsString('/admin/utilisateurs/' . $admin->id . '/role', $html, 'pas de formulaire pour soi-même');
+    }
+
+    private function client(): User
+    {
+        $client = new User($this->db);
+        if (!$client->findByEmail('client@example.com')) {
+            $client->register('client@example.com', 'secret-123');
+        }
+
+        return $client;
+    }
+
+    private function admin(): User
+    {
+        $admin = new User($this->db);
+        $admin->findByEmail('admin@gmail.com');
+
+        return $admin;
     }
 }

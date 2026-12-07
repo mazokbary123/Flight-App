@@ -15,8 +15,8 @@ use PDOException;
 
 class RegisterController extends BaseController
 {
-    private $db;
-    private $auth;
+    private SimplePdo $db;
+    private Auth $auth;
 
     public function __construct(Engine $app, SimplePdo $db, Auth $auth)
     {

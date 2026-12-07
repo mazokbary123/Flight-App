@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Application routes.
+ * Toutes les adresses (routes) du site : adresse => [Contrôleur, fonction].
  *
  * @var \flight\net\Router $router
  * @var \flight\Engine $app
@@ -12,8 +12,9 @@ use App\Controller\Auth\AccountController;
 use App\Controller\Auth\LoginController;
 use App\Controller\Auth\PasswordResetController;
 use App\Controller\Auth\RegisterController;
+use App\Controller\Auth\UtilisateurController;
 use App\Controller\HomeController;
-use App\Controller\PostController;
+use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
 use App\Middleware\GuestMiddleware;
@@ -24,33 +25,35 @@ use flight\net\Router;
 $router->group('', function (Router $router) use ($config) {
     $router->get('/', [HomeController::class, 'index']);
 
-    // Posts demo + authentification nécessitent SimplePdo. Ignorés si la base est désactivée.
-    if (DatabaseFactory::isEnabled($config)) {
-        $router->get('/posts', [PostController::class, 'index']);
-        $router->get('/posts/@id:[0-9]+', [PostController::class, 'show']);
-
-        $router->group('/api', function (Router $router) {
-            $router->get('/posts', [PostController::class, 'apiIndex']);
-            $router->get('/posts/@id:[0-9]+', [PostController::class, 'apiShow']);
-        });
-
-        // Besoin 1 — Authentification. CsrfMiddleware contrôle chaque POST.
-        $router->group('', function (Router $router) {
-            // Réservé aux visiteurs non connectés
-            $router->group('', function (Router $router) {
-                $router->get('/register', [RegisterController::class, 'show']);
-                $router->post('/register', [RegisterController::class, 'store']);
-                $router->get('/login', [LoginController::class, 'show']);
-                $router->post('/login', [LoginController::class, 'store']);
-                $router->get('/forgot-password', [PasswordResetController::class, 'show']);
-                $router->post('/forgot-password', [PasswordResetController::class, 'reset']);
-            }, [GuestMiddleware::class]);
-
-            // Pages protégées
-            $router->group('', function (Router $router) {
-                $router->get('/account', [AccountController::class, 'index']);
-                $router->post('/logout', [LoginController::class, 'logout']);
-            }, [AuthMiddleware::class]);
-        }, [CsrfMiddleware::class]);
+    // L'authentification nécessite une base de données
+    if (!DatabaseFactory::isEnabled($config)) {
+        return;
     }
+
+    // CsrfMiddleware vérifie le jeton de chaque formulaire envoyé (POST)
+    $router->group('', function (Router $router) {
+
+        // ---------- Visiteurs NON connectés ----------
+        $router->group('', function (Router $router) {
+            $router->get('/register', [RegisterController::class, 'show']);
+            $router->post('/register', [RegisterController::class, 'store']);
+            $router->get('/login', [LoginController::class, 'show']);
+            $router->post('/login', [LoginController::class, 'store']);
+            $router->get('/forgot-password', [PasswordResetController::class, 'show']);
+            $router->post('/forgot-password', [PasswordResetController::class, 'reset']);
+        }, [GuestMiddleware::class]);
+
+        // ---------- Utilisateurs CONNECTÉS (client ou admin) ----------
+        $router->group('', function (Router $router) {
+            $router->get('/account', [AccountController::class, 'index']);
+            $router->post('/logout', [LoginController::class, 'logout']);
+
+            // ---------- ADMINISTRATEURS seulement ----------
+            $router->group('/admin', function (Router $router) {
+                // Autorisations (rôles)
+                $router->get('/utilisateurs', [UtilisateurController::class, 'liste']);
+                $router->post('/utilisateurs/@id:[0-9]+/role', [UtilisateurController::class, 'changerRole']);
+            }, [AdminMiddleware::class]);
+        }, [AuthMiddleware::class]);
+    }, [CsrfMiddleware::class]);
 }, [SecurityHeadersMiddleware::class]);

@@ -9,6 +9,9 @@ use App\Utils\Token;
 
 class User extends BaseModel
 {
+    // Les 2 rôles possibles (code enregistré en base => texte affiché)
+    public const ROLES = ['client' => 'Client', 'admin' => 'Administrateur'];
+
     /**
      * Hash bcrypt réel utilisé quand l'e-mail est inconnu : la vérification
      * prend le même temps et ne révèle pas si le compte existe.
@@ -53,6 +56,8 @@ class User extends BaseModel
     {
         $this->email = self::normalizeEmail($email);
         $this->setPassword($plainPassword);
+        // Un nouveau compte est toujours « client » : le rôle ne vient jamais du formulaire
+        $this->role = 'client';
         $this->cree_le = Token::now();
         $this->insert();
 
@@ -82,6 +87,53 @@ class User extends BaseModel
         }
 
         return true;
+    }
+
+
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    public function changerRole(string $role): void
+    {
+        $this->role = $role;
+        $this->update();
+    }
+
+    // ===================== LISTE (page Autorisations) =====================
+
+    /** Les comptes d'une page. $filtres : q (e-mail cherché), role, tri, ordre */
+    public function lister(array $filtres, int $debut, int $nombre): array
+    {
+        $colonnesTri = ['email' => 'email', 'role' => 'role', 'date' => 'cree_le'];
+        $colonne = $colonnesTri[$filtres['tri']] ?? 'email';
+        $ordre = $filtres['ordre'] === 'desc' ? 'DESC' : 'ASC';
+
+        return $this->filtrer($filtres)
+            ->order($colonne . ' ' . $ordre . ', id ASC')
+            ->limit($nombre)
+            ->offset($debut)
+            ->findAll();
+    }
+
+    public function compter(array $filtres): int
+    {
+        return $this->filtrer($filtres)->count();
+    }
+
+    private function filtrer(array $filtres): self
+    {
+        // Pour une liste, on ne lit jamais le mot de passe haché
+        $requete = $this->newQuery()->select('id', 'email', 'role', 'cree_le');
+        if ($filtres['q'] !== '') {
+            $requete->like('email', '%' . $filtres['q'] . '%');
+        }
+        if (isset(self::ROLES[$filtres['role']])) {
+            $requete->eq('role', $filtres['role']);
+        }
+
+        return $requete;
     }
 
     private function setPassword(string $plainPassword): void

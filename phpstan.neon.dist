@@ -10,5 +10,13 @@ parameters:
         - app/config/config.php
         # Gabarits HTML + PHP : vérifiés par tests/Unit/ViewsTest.php
         - app/views/*
+    # Modèles ActiveRecord : colonnes = propriétés magiques ; pas de @property à maintenir par modèle
+    universalObjectCratesClasses:
+        - flight\ActiveRecord
+    # Le projet écrit peu de docblocks : types natifs vérifiés, contenu des tableaux non exigé
+    ignoreErrors:
+        - identifier: missingType.iterableValue
+        # select()/order() existent (ActiveRecord::__call) mais leur @method dans la librairie est illisible pour PHPStan
+        - '#^Call to an undefined method [^:]+::(select|order)\(\)\.$#'
     treatPhpDocTypesAsCertain: false
     reportUnmatchedIgnoredErrors: true

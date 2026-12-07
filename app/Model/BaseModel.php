@@ -7,19 +7,16 @@ namespace App\Model;
 use flight\ActiveRecord;
 
 /**
- * Base commune des modèles ActiveRecord du projet.
- *
- * Une instance ActiveRecord accumule les conditions de requête : pour une
- * requête annexe (compter, lister…) on part d'une instance neuve avec
- * newQuery(), sur la même connexion.
+ * Classe parente de tous les modèles.
+ * Un modèle = une table. Ex. : new Produit($db) travaille sur la table « produit ».
  */
 abstract class BaseModel extends ActiveRecord
 {
-    /** @var mixed PDO / SimplePdo */
+    /** @var mixed */
     private $connection;
 
     /**
-     * @param mixed $databaseConnection PDO / SimplePdo
+     * @param mixed $databaseConnection
      */
     final public function __construct($databaseConnection)
     {
@@ -27,11 +24,11 @@ abstract class BaseModel extends ActiveRecord
         parent::__construct($databaseConnection, static::tableName());
     }
 
-    /** Nom de la table SQL associée. */
+    /** Nom de la table SQL du modèle. */
     abstract protected static function tableName(): string;
 
     /**
-     * Nouvelle instance vierge du même modèle, sur la même connexion.
+     * Nouvel objet vide du même modèle, pour lancer une autre requête.
      *
      * @return static
      */
@@ -41,7 +38,7 @@ abstract class BaseModel extends ActiveRecord
     }
 
     /**
-     * Instancie un autre modèle sur la même connexion.
+     * Objet d'un autre modèle, sur la même base. Ex. : $this->related(PanierLigne::class)
      *
      * @template T of BaseModel
      * @param class-string<T> $class
@@ -50,5 +47,14 @@ abstract class BaseModel extends ActiveRecord
     protected function related(string $class): BaseModel
     {
         return new $class($this->connection);
+    }
+
+    /** Ajoute la ligne en base. La librairie donne le nouvel id en texte : on le remet en nombre. */
+    public function insert(): ActiveRecord
+    {
+        parent::insert();
+        $this->id = (int) $this->id;
+
+        return $this;
     }
 }

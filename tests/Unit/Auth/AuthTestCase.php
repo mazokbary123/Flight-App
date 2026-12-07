@@ -13,6 +13,7 @@ use flight\database\SimplePdo;
 use flight\Session;
 use flight\util\Collection;
 use PHPUnit\Framework\TestCase;
+use Tests\Unit\TestDatabase;
 
 /**
  * Base des tests d'authentification : SQLite en mémoire (vraie migration),
@@ -45,9 +46,7 @@ abstract class AuthTestCase extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = new SimplePdo('sqlite::memory:');
-        $sql = (string) file_get_contents(dirname(__DIR__, 3) . '/migrations/20261205193000_create_auth_tables.sql');
-        $this->db->exec($sql);
+        $this->db = TestDatabase::create();
 
         $this->sessionDir = sys_get_temp_dir() . '/flight_auth_test_' . uniqid('', true);
         $this->session = new Session([
