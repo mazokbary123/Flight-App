@@ -150,6 +150,19 @@ Flight-App/
 
 Il n'y a **pas de table de session** : l'utilisateur connecté est porté par un **JWT** signé, rangé dans le cookie `auth_token` et valable 8 h.
 
+### La boutique (besoins 2 à 6)
+
+| Table | Rôle |
+|-------|------|
+| `user.role` | `client` (par défaut) ou `admin` |
+| `categorie`, `produit` | catalogue (prix en Ariary, nombres entiers) |
+| `panier_ligne` | panier de chaque utilisateur |
+| `commande`, `commande_ligne`, `commande_historique` | commandes, produits commandés, changements de statut |
+
+`php runway migrate` crée ces tables avec des données de test : 4 catégories, 30 produits et le compte administrateur **admin@gmail.com / admin1234**. Le fichier [base.sql](base.sql) contient le schéma complet pour une base vide.
+
+**Guide pour débutant** (où trouver quoi, le rôle étape par étape, les pièges évités) : [docs/boutique.md](docs/boutique.md).
+
 ### Règles de sécurité appliquées
 
 - Les mots de passe sont hachés (`password_hash`), jamais stockés en clair.

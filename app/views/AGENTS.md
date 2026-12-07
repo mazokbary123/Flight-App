@@ -35,7 +35,8 @@ require __DIR__ . '/../layout/header.php';
 6. **Partials:** `<?php $this->render('auth/_field', [...]) ?>` (name starts with `_`). Partials receive only the data passed plus the globals above.
 7. **No business logic:** no DB calls, no `$_ENV`, no `Flight::` in views. Small formatting (`date(...)`) is fine.
 8. **CSP:** inline `<script>` / `<style>` need `nonce="<?= $e($csp_nonce) ?>"`.
-9. **Document the variables** a view expects with `@var` at the top of the file.
+9. **Variables:** one short comment at the top lists what the controller passes (`// Variables : $produits, $total…`). No `@var` blocks.
+12. **Layout partials:** `layout/fil_ariane` (breadcrumb), `layout/pagination`, `layout/lien_tri` (sortable column header).
 10. **Checks:** PHPStan does not analyse `app/views/`; `tests/Unit/ViewsTest.php` renders every view (no error, XSS escaped). Add a case there for each new view.
 11. **JSON APIs** do not use views — controllers return `$app->json(...)`.
 
