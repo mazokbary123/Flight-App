@@ -330,7 +330,7 @@ class BoutiqueControllerTest extends AuthTestCase
             })
         );
 
-        (new TableauBordController($this->app, $this->db, $this->auth))->index();
+        (new TableauBordController($this->app, $this->db))->index();
     }
 
     public function testTableauDeBordWithPeriodFilter(): void
@@ -344,7 +344,7 @@ class BoutiqueControllerTest extends AuthTestCase
             })
         );
 
-        (new TableauBordController($this->app, $this->db, $this->auth))->index();
+        (new TableauBordController($this->app, $this->db))->index();
     }
 
     public function testTableauDeBordInvalidPeriodDefaultsTo30(): void
@@ -358,7 +358,7 @@ class BoutiqueControllerTest extends AuthTestCase
             })
         );
 
-        (new TableauBordController($this->app, $this->db, $this->auth))->index();
+        (new TableauBordController($this->app, $this->db))->index();
     }
 
     public function testTableauDeBordAlertesShowLowStock(): void
@@ -378,6 +378,6 @@ class BoutiqueControllerTest extends AuthTestCase
             })
         );
 
-        (new TableauBordController($this->app, $this->db, $this->auth))->index();
+        (new TableauBordController($this->app, $this->db))->index();
     }
 }

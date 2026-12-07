@@ -181,8 +181,8 @@ class Produit extends BaseModel
 
     private function filtrer(array $filtres): self
     {
-        $requete = $this->avecCategorie()
-            ->isNull('produit.supprime_le');
+        $requete = $this->avecCategorie();
+        $requete->isNull('produit.supprime_le');
         if ($filtres['q'] !== '') {
             $requete->like('produit.nom', '%' . $filtres['q'] . '%');
         }

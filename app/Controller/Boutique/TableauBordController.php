@@ -5,22 +5,19 @@ declare(strict_types=1);
 namespace App\Controller\Boutique;
 
 use App\Controller\BaseController;
-use App\Utils\Auth;
 use flight\database\SimplePdo;
 use flight\Engine;
 
 class TableauBordController extends BaseController
 {
     private SimplePdo $db;
-    private Auth $auth;
 
     private const PERIODES = [7, 30, 90, 0];
 
-    public function __construct(Engine $app, SimplePdo $db, Auth $auth)
+    public function __construct(Engine $app, SimplePdo $db)
     {
         parent::__construct($app);
         $this->db = $db;
-        $this->auth = $auth;
     }
 
     public function index(): void
