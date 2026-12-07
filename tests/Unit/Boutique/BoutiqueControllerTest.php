@@ -7,6 +7,7 @@ namespace Tests\Unit\Boutique;
 use App\Controller\Auth\UtilisateurController;
 use App\Controller\Boutique\CommandeController;
 use App\Controller\Boutique\ProduitController;
+use App\Controller\Boutique\TableauBordController;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
 use App\Model\Auth\User;
@@ -312,5 +313,71 @@ class BoutiqueControllerTest extends AuthTestCase
         $this->connecter('admin@gmail.com');
         $this->produits()->supprimer('2');
         $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM journal_action WHERE table_cible = ? AND action = ?', ['produit', 'suppression']));
+    }
+
+    // ===================== Besoin 8 : tableau de bord =====================
+
+    public function testTableauDeBordRendersWithData(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $this->app->expects($this->once())->method('render')->with(
+            'admin/tableau_de_bord',
+            $this->callback(static function (array $data): bool {
+                return isset($data['indicateurs'], $data['commandesParStatut'], $data['alertes'], $data['commandesRecentes'], $data['ventesParJour'])
+                    && $data['indicateurs']['produits_actifs'] === 30
+                    && $data['indicateurs']['clients'] >= 1
+                    && $data['periode'] === 30;
+            })
+        );
+
+        (new TableauBordController($this->app, $this->db, $this->auth))->index();
+    }
+
+    public function testTableauDeBordWithPeriodFilter(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $this->request->query = new Collection(['periode' => '7']);
+        $this->app->expects($this->once())->method('render')->with(
+            'admin/tableau_de_bord',
+            $this->callback(static function (array $data): bool {
+                return $data['periode'] === 7;
+            })
+        );
+
+        (new TableauBordController($this->app, $this->db, $this->auth))->index();
+    }
+
+    public function testTableauDeBordInvalidPeriodDefaultsTo30(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $this->request->query = new Collection(['periode' => '999']);
+        $this->app->expects($this->once())->method('render')->with(
+            'admin/tableau_de_bord',
+            $this->callback(static function (array $data): bool {
+                return $data['periode'] === 30;
+            })
+        );
+
+        (new TableauBordController($this->app, $this->db, $this->auth))->index();
+    }
+
+    public function testTableauDeBordAlertesShowLowStock(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $this->db->runQuery('UPDATE produit SET stock = 3 WHERE id = 1');
+        $this->app->expects($this->once())->method('render')->with(
+            'admin/tableau_de_bord',
+            $this->callback(static function (array $data): bool {
+                $stockBas = $data['alertes']['stock_bas'];
+                foreach ($stockBas as $p) {
+                    if ((int) $p['id'] === 1) {
+                        return true;
+                    }
+                }
+                return false;
+            })
+        );
+
+        (new TableauBordController($this->app, $this->db, $this->auth))->index();
     }
 }
