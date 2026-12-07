@@ -17,6 +17,7 @@ use App\Controller\Boutique\AccueilController;
 use App\Controller\Boutique\CommandeController;
 use App\Controller\Boutique\PanierController;
 use App\Controller\Boutique\ProduitController;
+use App\Controller\Boutique\TableauBordController;
 use App\Controller\HomeController;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
@@ -71,6 +72,9 @@ $router->group('', function (Router $router) use ($config) {
 
             // ---------- ADMINISTRATEURS seulement ----------
             $router->group('/admin', function (Router $router) {
+                // Tableau de bord (besoin 8)
+                $router->get('/tableau-de-bord', [TableauBordController::class, 'index']);
+
                 // Produits (CRUD)
                 $router->get('/produits', [ProduitController::class, 'adminListe']);
                 $router->get('/produits/nouveau', [ProduitController::class, 'formulaireCreation']);
