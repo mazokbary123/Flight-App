@@ -120,6 +120,8 @@ class ViewsTest extends TestCase
         $this->view->set(['current_user' => $admin]);
         $home = $this->render('home', ['user' => $admin, 'nouveautes' => []]);
         $this->assertStringContainsString('href="/admin/utilisateurs"', $home);
+        $this->assertStringContainsString('href="/admin/corbeille"', $home);
+        $this->assertStringContainsString('href="/admin/tableau-de-bord"', $home);
 
         // Menu admin : pas de liens client (Catalogue, Panier, Mes commandes)
         $page = $this->render('errors/403', []);
@@ -235,6 +237,21 @@ class ViewsTest extends TestCase
         $html = $this->render('admin/commandes', ['commandes' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => ['q' => '', 'statut' => 'annulee', 'tri' => '', 'ordre' => '']]);
         $this->assertStringContainsString('Aucune commande', $html);
 
+        $html = $this->render('admin/corbeille', ['produits' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1]);
+        $this->assertStringContainsString('La corbeille est vide.', $html);
+
+        $p = new Produit($this->db);
+        $p->trouver(1);
+        $p->supprimer();
+        $html = $this->render('admin/corbeille', [
+            'produits' => (new Produit($this->db))->listerCorbeille(0, 10),
+            'total' => 1, 'page' => 1, 'nombreDePages' => 1,
+            'erreur' => self::XSS,
+        ]);
+        $this->assertStringContainsString('/restaurer', $html);
+        $this->assertStringContainsString('/supprimer-definitivement', $html);
+        $this->assertStringContainsString('data-confirm', $html);
+
         $client = $this->client();
         $filtres = ['q' => '', 'role' => '', 'tri' => '', 'ordre' => ''];
         $html = $this->render('admin/utilisateurs', [
@@ -243,6 +260,61 @@ class ViewsTest extends TestCase
         ]);
         $this->assertStringContainsString('action="/admin/utilisateurs/' . $client->id . '/role?page=1"', $html);
         $this->assertStringNotContainsString('/admin/utilisateurs/' . $admin->id . '/role', $html, 'pas de formulaire pour soi-même');
+    }
+
+    public function testTableauDeBord(): void
+    {
+        $admin = $this->admin();
+        $this->view->set(['current_user' => $admin]);
+
+        $html = $this->render('admin/tableau_de_bord', [
+            'indicateurs' => [
+                'produits_actifs' => 30,
+                'produits_corbeille' => 2,
+                'commandes' => 5,
+                'chiffre_affaires' => 150000,
+                'clients' => 10,
+            ],
+            'commandesParStatut' => [
+                ['statut' => 'en_attente', 'nombre' => 3],
+                ['statut' => 'livree', 'nombre' => 2],
+            ],
+            'alertes' => [
+                'stock_bas' => [['id' => 1, 'nom' => self::XSS, 'stock' => 2]],
+                'rupture' => 1,
+                'en_attente' => 3,
+            ],
+            'commandesRecentes' => [
+                ['id' => 1, 'statut' => 'en_attente', 'total' => 50000, 'cree_le' => '2026-12-07 10:00:00', 'client_email' => 'alice@example.com'],
+            ],
+            'ventesParJour' => [
+                ['jour' => '2026-12-07', 'nombre' => 2, 'total' => 50000],
+            ],
+            'periode' => 30,
+            'periodes' => [7, 30, 90, 0],
+        ]);
+
+        $this->assertStringContainsString('Tableau de bord', $html);
+        $this->assertStringContainsString('30', $html);
+        $this->assertStringContainsString('150 000 Ar', $html);
+        $this->assertStringContainsString('Alertes', $html);
+        $this->assertStringContainsString('commande(s) en attente', $html);
+        $this->assertStringContainsString('rupture de stock', $html);
+        $this->assertStringContainsString('alice@example.com', $html);
+        $this->assertStringContainsString('href="/admin/produits/nouveau"', $html);
+        $this->assertStringContainsString('Corbeille (2)', $html);
+
+        $emptyHtml = $this->render('admin/tableau_de_bord', [
+            'indicateurs' => ['produits_actifs' => 0, 'produits_corbeille' => 0, 'commandes' => 0, 'chiffre_affaires' => 0, 'clients' => 0],
+            'commandesParStatut' => [],
+            'alertes' => ['stock_bas' => [], 'rupture' => 0, 'en_attente' => 0],
+            'commandesRecentes' => [],
+            'ventesParJour' => [],
+            'periode' => 30,
+            'periodes' => [7, 30, 90, 0],
+        ]);
+        $this->assertStringContainsString('Tableau de bord', $emptyHtml);
+        $this->assertStringNotContainsString('Alertes', $emptyHtml);
     }
 
     private function client(): User
