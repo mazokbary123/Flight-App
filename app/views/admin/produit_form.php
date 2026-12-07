@@ -17,9 +17,9 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Produits
     <h1><?= $e($title) ?></h1>
 
     <?php if (isset($erreurs['general'])): ?>
-        <p class="alert-error"><?= $e($erreurs['general']) ?></p>
+        <p class="alert-error" role="alert"><strong>Erreur :</strong> <?= $e($erreurs['general']) ?></p>
     <?php elseif ($erreurs !== []): ?>
-        <p class="alert-error">Le produit n'a pas été enregistré : corrigez les champs en rouge.</p>
+        <p class="alert-error" role="alert"><strong>Erreur :</strong> le produit n'a pas été enregistré, corrigez les champs en rouge.</p>
     <?php endif; ?>
 
     <form class="stack" method="post" action="<?= $e($action) ?>" data-once>

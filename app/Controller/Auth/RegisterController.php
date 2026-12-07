@@ -8,6 +8,7 @@ use App\Controller\BaseController;
 use App\Model\Auth\User;
 use App\Utils\Auth;
 use App\Utils\AuthValidator;
+use App\Utils\Flash;
 use flight\database\SimplePdo;
 use flight\Engine;
 use PDOException;
@@ -17,12 +18,14 @@ class RegisterController extends BaseController
 {
     private SimplePdo $db;
     private Auth $auth;
+    private Flash $flash;
 
-    public function __construct(Engine $app, SimplePdo $db, Auth $auth)
+    public function __construct(Engine $app, SimplePdo $db, Auth $auth, Flash $flash)
     {
         parent::__construct($app);
         $this->db = $db;
         $this->auth = $auth;
+        $this->flash = $flash;
     }
 
     public function show(): void
@@ -56,6 +59,7 @@ class RegisterController extends BaseController
         }
 
         $this->auth->login($user);
+        $this->flash->succes('Votre compte est créé. Bienvenue !');
         $this->app->redirect('/');
     }
 

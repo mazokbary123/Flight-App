@@ -6,6 +6,7 @@ namespace App\Controller\Auth;
 
 use App\Controller\BaseController;
 use App\Utils\Auth;
+use App\Utils\Flash;
 use flight\Engine;
 
 
@@ -17,11 +18,13 @@ class LoginController extends BaseController
     public const MISSING_FIELDS = 'Renseignez votre adresse e-mail et votre mot de passe.';
 
     private Auth $auth;
+    private Flash $flash;
 
-    public function __construct(Engine $app, Auth $auth)
+    public function __construct(Engine $app, Auth $auth, Flash $flash)
     {
         parent::__construct($app);
         $this->auth = $auth;
+        $this->flash = $flash;
     }
 
     public function show(): void
@@ -41,6 +44,7 @@ class LoginController extends BaseController
 
         switch ($this->auth->attempt($email, $password, $this->app->request()->ip)) {
             case Auth::RESULT_OK:
+                $this->flash->succes('Vous êtes connecté.');
                 $this->app->redirect('/');
                 return;
             case Auth::RESULT_BLOCKED:
@@ -54,6 +58,7 @@ class LoginController extends BaseController
     public function logout(): void
     {
         $this->auth->logout();
+        $this->flash->succes('Vous êtes déconnecté.');
         $this->app->redirect('/login');
     }
 

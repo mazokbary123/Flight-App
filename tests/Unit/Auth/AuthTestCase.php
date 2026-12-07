@@ -8,6 +8,7 @@ use App\Model\Auth\User;
 use App\Utils\Auth;
 use App\Utils\AuthCookie;
 use App\Utils\Csrf;
+use App\Utils\Flash;
 use App\Utils\Jwt;
 use flight\database\SimplePdo;
 use flight\Session;
@@ -41,6 +42,9 @@ abstract class AuthTestCase extends TestCase
     /** @var Auth */
     protected $auth;
 
+    /** @var Flash */
+    protected $flash;
+
     /** @var string */
     private $sessionDir;
 
@@ -58,6 +62,7 @@ abstract class AuthTestCase extends TestCase
         $this->jwt = new Jwt(self::SECRET);
         $this->cookie = new FakeAuthCookie(new Collection(), false);
         $this->auth = new Auth($this->db, $this->jwt, $this->cookie, $this->csrf);
+        $this->flash = new Flash($this->session);
     }
 
     protected function tearDown(): void

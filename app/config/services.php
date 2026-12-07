@@ -19,6 +19,7 @@ use App\Utils\AuthCookie;
 use App\Utils\Config;
 use App\Utils\Csrf;
 use App\Utils\DatabaseFactory;
+use App\Utils\Flash;
 use App\Utils\Jwt;
 use App\Utils\ViewFactory;
 use Dice\Dice;
@@ -49,7 +50,9 @@ if ($config->isDebug()) {
 Debugger::$logDirectory = $logDir;
 Debugger::$strictMode = true;
 
-if (Debugger::$showBar === true && PHP_SAPI !== 'cli' && class_exists(TracyExtensionLoader::class)) {
+// Barre Tracy seulement en debug : l'extension coupe flight.handle_errors,
+// ce qui cacherait la page errors/500 en production (besoin 10).
+if ($config->isDebug() && Debugger::$showBar === true && PHP_SAPI !== 'cli' && class_exists(TracyExtensionLoader::class)) {
     new TracyExtensionLoader($app);
 }
 
@@ -106,6 +109,8 @@ $session = new Session($sessionOptions);
 //   - utilisateur connecté : JWT signé avec JWT_SECRET, dans le cookie « auth_token »
 // ---------------------------------------------------------------------------
 $csrf = new Csrf($session);
+// Besoin 10 : message de succès / d'erreur affiché une fois sur la page suivante
+$flash = new Flash($session);
 $auth = null;
 if ($db instanceof SimplePdo) {
     $jwt = new Jwt((string) $config->get('app.jwt_secret', ''));
@@ -115,13 +120,28 @@ if ($db instanceof SimplePdo) {
 
 // $app->render('auth/login', $data) affiche app/views/auth/login.php.
 // Variables ajoutées à chaque affichage (utilisées par layout/header.php) :
-// jeton CSRF et utilisateur connecté.
-$app->map('render', function (string $template, array $data = []) use ($app, $view, $csrf, $auth) {
+// jeton CSRF, utilisateur connecté et messages de retour (besoin 10).
+$app->map('render', function (string $template, array $data = []) use ($app, $view, $csrf, $auth, $flash) {
     $view->set([
         'csrf_token' => $csrf->token(),
         'current_user' => $auth instanceof Auth ? $auth->user() : null,
+        'messages_flash' => $flash->lire(),
     ]);
     $app->response()->write($view->fetch($template, $data));
+});
+
+// Erreur inattendue (mode production) : page simple « Une erreur est survenue ».
+// Le détail technique va dans app/log/, jamais à l'écran (en mode debug, Tracy l'affiche au développeur).
+$app->map('error', function (Throwable $erreur) use ($app) {
+    Debugger::log($erreur, Debugger::EXCEPTION);
+    $app->response()->clearBody()->status(500);
+    try {
+        $app->render('errors/500', []);
+    } catch (Throwable $autre) {
+        // Si même la page d'erreur échoue (ex. base inaccessible) : texte minimal, sans détail technique
+        $app->response()->clearBody()->write('<h1>Une erreur est survenue</h1><p>Réessayez dans quelques instants.</p>');
+    }
+    $app->response()->send();
 });
 
 // URL inconnue : vraie page 404 avec le menu et un lien de retour (au lieu du texte brut de Flight)
@@ -142,6 +162,7 @@ $substitutions = [
     Config::class => $config,
     Session::class => $session,
     Csrf::class => $csrf,
+    Flash::class => $flash,
 ];
 
 if ($db instanceof SimplePdo) {

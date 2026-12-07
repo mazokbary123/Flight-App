@@ -96,3 +96,8 @@ C'est utilisé dans le constructeur de [BaseModel.php](../app/Model/BaseModel.ph
 | | Préférences perdues à la déconnexion | Langue et notifications gardées en base (colonnes `langue`, `notifications`) |
 | | E-mail modifié sans vérification | Mot de passe actuel redemandé, adresse unique |
 | | Paramètres éparpillés | Tout sur une seule page : « Mon compte » (`/account`) |
+| 10 Retour utilisateur | Aucun message après une action | Message flash (`App\Utils\Flash`) affiché une seule fois sur la page suivante |
+| | Message technique affiché | Page `errors/500` simple ; le détail va dans `app/log/` |
+| | Chargement sans fin | Bouton « Envoi… » puis remis en état au retour arrière (`pageshow`) |
+| | Couleur seule | Préfixe « Succès : » / « Erreur : » et icône ✓ / ⚠ |
+| | Liste vide sans explication | Message « Aucun… » (catalogue, commandes, tableau de bord) |

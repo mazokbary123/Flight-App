@@ -11,6 +11,7 @@ use App\Model\Boutique\CommandeException;
 use App\Model\Boutique\PanierLigne;
 use App\Utils\Auth;
 use App\Utils\BoutiqueValidator;
+use App\Utils\Flash;
 use flight\database\SimplePdo;
 use flight\Engine;
 
@@ -24,12 +25,14 @@ class CommandeController extends BaseController
 
     private SimplePdo $db;
     private Auth $auth;
+    private Flash $flash;
 
-    public function __construct(Engine $app, SimplePdo $db, Auth $auth)
+    public function __construct(Engine $app, SimplePdo $db, Auth $auth, Flash $flash)
     {
         parent::__construct($app);
         $this->db = $db;
         $this->auth = $auth;
+        $this->flash = $flash;
     }
 
     // ===================== CLIENT =====================
@@ -78,6 +81,7 @@ class CommandeController extends BaseController
             return;
         }
 
+        $this->flash->succes('Votre commande n° ' . $commande->id . ' est enregistrée. Merci !');
         $this->app->redirect('/commandes/' . $commande->id);
     }
 
@@ -118,6 +122,7 @@ class CommandeController extends BaseController
         }
 
         $commande->changerStatut('annulee', $user->id);
+        $this->flash->succes('La commande n° ' . $commande->id . ' est annulée. Les produits sont remis en stock.');
         $this->app->redirect('/commandes/' . $commande->id);
     }
 
@@ -146,6 +151,7 @@ class CommandeController extends BaseController
             return;
         }
 
+        $this->flash->succes('Commande n° ' . $commande->id . ' : statut « ' . Commande::STATUTS[$commande->statut] . ' ».');
         $this->app->redirect('/commandes/' . $commande->id);
     }
 

@@ -17,7 +17,7 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), $titreLis
     <h1><?= $e($title) ?></h1>
 
     <?php if ($erreur !== ''): ?>
-        <p class="alert-error"><?= $e($erreur) ?></p>
+        <p class="alert-error" role="alert"><strong>Erreur :</strong> <?= $e($erreur) ?></p>
     <?php endif; ?>
 
     <p>Statut : <span class="badge"><?= $e(Commande::STATUTS[$commande->statut]) ?></span></p>

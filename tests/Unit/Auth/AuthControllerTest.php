@@ -62,17 +62,17 @@ class AuthControllerTest extends AuthTestCase
 
     private function register(): RegisterController
     {
-        return new RegisterController($this->app, $this->db, $this->auth);
+        return new RegisterController($this->app, $this->db, $this->auth, $this->flash);
     }
 
     private function login(): LoginController
     {
-        return new LoginController($this->app, $this->auth);
+        return new LoginController($this->app, $this->auth, $this->flash);
     }
 
     private function passwordReset(): PasswordResetController
     {
-        return new PasswordResetController($this->app, $this->db);
+        return new PasswordResetController($this->app, $this->db, $this->flash);
     }
 
     // ------------------------------------------------------------------

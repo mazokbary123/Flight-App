@@ -90,7 +90,7 @@ class ViewsTest extends TestCase
         $this->view->set(['current_user' => $user]);
 
         $html = $this->render('account/index', [
-            'user' => $user, 'erreurs' => [], 'saisie' => ['nom' => '', 'email' => $user->email], 'succes' => null,
+            'user' => $user, 'erreurs' => [], 'saisie' => ['nom' => '', 'email' => $user->email],
         ]);
 
         $this->assertStringContainsString('alice@example.com', $html);
@@ -108,7 +108,6 @@ class ViewsTest extends TestCase
             'user' => $user,
             'erreurs' => ['email' => self::XSS, 'ancien_mot_de_passe' => self::XSS],
             'saisie' => ['nom' => self::XSS, 'email' => self::XSS],
-            'succes' => 'Vos préférences ont été enregistrées.',
         ]);
 
         $this->assertStringContainsString('action="/account/profil"', $html);
@@ -116,7 +115,6 @@ class ViewsTest extends TestCase
         $this->assertStringContainsString('action="/account/preferences"', $html);
         $this->assertStringContainsString('<option value="mg" selected>', $html);
         $this->assertStringNotContainsString('name="notifications" value="1" checked', $html);
-        $this->assertStringContainsString('Vos préférences ont été enregistrées.', $html);
         $this->assertStringNotContainsString('name="role"', $html, 'le rôle ne se modifie pas depuis le profil');
     }
 
@@ -159,6 +157,34 @@ class ViewsTest extends TestCase
     {
         $this->assertStringContainsString('Page introuvable (404)', $this->render('errors/404', ['message' => self::XSS]));
         $this->assertStringContainsString('Accès refusé (403)', $this->render('errors/403', []));
+
+        // Erreur inattendue : message simple, aucun détail technique
+        $html = $this->render('errors/500', []);
+        $this->assertStringContainsString('Une erreur est survenue', $html);
+        $this->assertStringNotContainsString('Exception', $html);
+    }
+
+    public function testFlashMessagesAreShownWithTextNotOnlyColor(): void
+    {
+        $this->view->set(['messages_flash' => [
+            ['type' => 'succes', 'texte' => self::XSS],
+            ['type' => 'erreur', 'texte' => 'Stock insuffisant.'],
+        ]]);
+
+        // Sur la page 404 : le message de la page ne doit pas être remplacé par le message de retour
+        $html = $this->render('errors/404', ['message' => 'Cette page n\'existe pas.']);
+
+        $this->assertStringContainsString('<p class="alert-success" role="status"><strong>Succès :</strong> &lt;script&gt;', $html);
+        $this->assertStringContainsString('<p class="alert-error" role="alert"><strong>Erreur :</strong> Stock insuffisant.</p>', $html);
+        $this->assertStringContainsString('Cette page n&#039;existe pas.', $html);
+    }
+
+    public function testButtonsAreResetWhenComingBack(): void
+    {
+        $html = $this->render('auth/login', ['error' => null, 'old' => ['email' => '']]);
+
+        $this->assertStringContainsString("textContent = 'Envoi…'", $html, 'indicateur de chargement');
+        $this->assertStringContainsString("addEventListener('pageshow'", $html, 'pas de chargement sans fin au retour');
     }
 
     public function testCatalogueKeepsFiltersInLinks(): void

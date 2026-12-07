@@ -10,6 +10,7 @@ use App\Model\Boutique\PanierLigne;
 use App\Model\Boutique\Produit;
 use App\Utils\Auth;
 use App\Utils\BoutiqueValidator;
+use App\Utils\Flash;
 use flight\database\SimplePdo;
 use flight\Engine;
 
@@ -21,12 +22,14 @@ class PanierController extends BaseController
 {
     private SimplePdo $db;
     private Auth $auth;
+    private Flash $flash;
 
-    public function __construct(Engine $app, SimplePdo $db, Auth $auth)
+    public function __construct(Engine $app, SimplePdo $db, Auth $auth, Flash $flash)
     {
         parent::__construct($app);
         $this->db = $db;
         $this->auth = $auth;
+        $this->flash = $flash;
     }
 
     /** GET /panier */
@@ -58,6 +61,7 @@ class PanierController extends BaseController
         }
 
         $panier->definirQuantite($user->id, $produit->id, (int) $quantite);
+        $this->flash->succes('Quantité de « ' . $produit->nom . ' » mise à jour.');
         $this->app->redirect('/panier');
     }
 
@@ -67,6 +71,7 @@ class PanierController extends BaseController
         $user = $this->auth->user();
         if ($user !== null) {
             (new PanierLigne($this->db))->retirer($user->id, (int) $id);
+            $this->flash->succes('Produit retiré du panier.');
         }
         $this->app->redirect('/panier');
     }

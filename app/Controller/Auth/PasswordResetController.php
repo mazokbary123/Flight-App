@@ -7,6 +7,7 @@ namespace App\Controller\Auth;
 use App\Controller\BaseController;
 use App\Model\Auth\User;
 use App\Utils\AuthValidator;
+use App\Utils\Flash;
 use flight\database\SimplePdo;
 use flight\Engine;
 
@@ -16,11 +17,13 @@ class PasswordResetController extends BaseController
     public const UNKNOWN_EMAIL = 'Aucun compte n\'existe avec cette adresse.';
 
     private SimplePdo $db;
+    private Flash $flash;
 
-    public function __construct(Engine $app, SimplePdo $db)
+    public function __construct(Engine $app, SimplePdo $db, Flash $flash)
     {
         parent::__construct($app);
         $this->db = $db;
+        $this->flash = $flash;
     }
 
     public function show(): void
@@ -48,6 +51,7 @@ class PasswordResetController extends BaseController
 
         $user->changePassword($password);
 
+        $this->flash->succes('Mot de passe changé : connectez-vous avec le nouveau mot de passe.');
         $this->app->redirect('/login');
     }
 }

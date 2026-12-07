@@ -53,7 +53,7 @@ class ProfilTest extends AuthTestCase
 
     private function compte(): AccountController
     {
-        return new AccountController($this->app, $this->auth);
+        return new AccountController($this->app, $this->auth, $this->flash);
     }
 
     private function colonne(string $colonne): mixed
@@ -80,7 +80,7 @@ class ProfilTest extends AuthTestCase
     public function testPasswordChangeWithTheOldPassword(): void
     {
         $this->post(['ancien_mot_de_passe' => 'secret-123', 'password' => 'nouveau-123', 'password_confirmation' => 'nouveau-123']);
-        $this->app->expects($this->once())->method('redirect')->with('/account?succes=mot-de-passe');
+        $this->app->expects($this->once())->method('redirect')->with('/account');
 
         $this->compte()->modifierMotDePasse();
 
@@ -91,7 +91,7 @@ class ProfilTest extends AuthTestCase
     public function testNameChangeDoesNotNeedThePassword(): void
     {
         $this->post(['nom' => '  Alice Rakoto ', 'email' => 'alice@example.com', 'mot_de_passe' => '']);
-        $this->app->expects($this->once())->method('redirect')->with('/account?succes=profil');
+        $this->app->expects($this->once())->method('redirect')->with('/account');
 
         $this->compte()->modifierProfil();
 
@@ -112,7 +112,7 @@ class ProfilTest extends AuthTestCase
         $this->assertSame('alice@example.com', $this->colonne('email'));
 
         $this->post(['nom' => '', 'email' => ' Alice2@Example.com ', 'mot_de_passe' => 'secret-123']);
-        $this->app->expects($this->once())->method('redirect')->with('/account?succes=profil');
+        $this->app->expects($this->once())->method('redirect')->with('/account');
         $this->compte()->modifierProfil();
         $this->assertSame('alice2@example.com', $this->colonne('email'));
     }
@@ -129,7 +129,7 @@ class ProfilTest extends AuthTestCase
     public function testPreferencesAreKeptInTheDatabase(): void
     {
         $this->post(['langue' => 'mg']);
-        $this->app->expects($this->once())->method('redirect')->with('/account?succes=preferences');
+        $this->app->expects($this->once())->method('redirect')->with('/account');
 
         $this->compte()->modifierPreferences();
 
@@ -151,15 +151,12 @@ class ProfilTest extends AuthTestCase
         $this->assertSame('fr', $this->colonne('langue'));
     }
 
-    public function testSuccessMessageComesFromAFixedList(): void
+    public function testSuccessMessageIsShownOnTheNextPage(): void
     {
-        $this->request->query = new Collection(['succes' => '<script>alert(1)</script>']);
-        $this->app->expects($this->once())->method('render')->with('account/index', $this->callback(
-            static function (array $data): bool {
-                return $data['succes'] === null;
-            }
-        ));
+        $this->post(['langue' => 'en', 'notifications' => '1']);
 
-        $this->compte()->index();
+        $this->compte()->modifierPreferences();
+
+        $this->assertSame([['type' => 'succes', 'texte' => 'Vos préférences ont été enregistrées.']], $this->flash->lire());
     }
 }

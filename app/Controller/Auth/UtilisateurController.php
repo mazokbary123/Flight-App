@@ -7,6 +7,7 @@ namespace App\Controller\Auth;
 use App\Controller\BaseController;
 use App\Model\Auth\User;
 use App\Utils\Auth;
+use App\Utils\Flash;
 use flight\database\SimplePdo;
 use flight\Engine;
 
@@ -22,12 +23,14 @@ class UtilisateurController extends BaseController
 
     private SimplePdo $db;
     private Auth $auth;
+    private Flash $flash;
 
-    public function __construct(Engine $app, SimplePdo $db, Auth $auth)
+    public function __construct(Engine $app, SimplePdo $db, Auth $auth, Flash $flash)
     {
         parent::__construct($app);
         $this->db = $db;
         $this->auth = $auth;
+        $this->flash = $flash;
     }
 
     /** GET /admin/utilisateurs */
@@ -58,6 +61,7 @@ class UtilisateurController extends BaseController
         }
 
         $compte->changerRole($role);
+        $this->flash->succes('Rôle de ' . $compte->email . ' : ' . User::ROLES[$role] . '.');
 
         // Retour sur la même liste (mêmes filtres, même page)
         $filtres = array_filter($this->queries(array_merge(self::FILTRES, ['page'])));

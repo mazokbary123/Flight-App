@@ -42,6 +42,9 @@
         /* Erreur affichée dans un formulaire */
         .alert-error { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid #fecaca; border-radius: 6px; background: #fef2f2; }
         .alert-success { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid #bbf7d0; border-radius: 6px; background: #f0fdf4; }
+        /* Icône en plus de la couleur : le message se comprend même sans voir les couleurs */
+        .alert-error::before { content: "⚠ "; }
+        .alert-success::before { content: "✓ "; }
 
         /* Formulaires */
         form.stack { display: flex; flex-direction: column; gap: 1rem; }
@@ -110,3 +113,11 @@
         </nav>
     </header>
     <main>
+        <?php // Besoin 10 : message de retour après une action (texte + icône, pas seulement une couleur) ?>
+        <?php foreach ($messages_flash ?? [] as $messageFlash): ?>
+            <?php if ($messageFlash['type'] === 'succes'): ?>
+                <p class="alert-success" role="status"><strong>Succès :</strong> <?= $e($messageFlash['texte']) ?></p>
+            <?php else: ?>
+                <p class="alert-error" role="alert"><strong>Erreur :</strong> <?= $e($messageFlash['texte']) ?></p>
+            <?php endif; ?>
+        <?php endforeach; ?>

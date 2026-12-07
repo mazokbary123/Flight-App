@@ -1,6 +1,6 @@
 <?php
 // Mon compte (besoin 9) : profil et paramètres réunis sur une seule page.
-// Variables : $user, $erreurs, $saisie (nom, email), $succes (message ou null)
+// Variables : $user, $erreurs, $saisie (nom, email). Le message de succès est affiché par layout/header.php.
 use App\Model\Auth\User;
 
 $title = 'Mon compte';
@@ -9,11 +9,8 @@ require __DIR__ . '/../layout/header.php';
 <div class="narrow">
     <h1><?= $e($title) ?></h1>
 
-    <?php if ($succes !== null): ?>
-        <p class="alert-success" role="status"><?= $e($succes) ?></p>
-    <?php endif; ?>
     <?php if ($erreurs !== []): ?>
-        <p class="alert-error" role="alert">Rien n'a été enregistré : corrigez le champ en rouge.</p>
+        <p class="alert-error" role="alert"><strong>Erreur :</strong> rien n'a été enregistré, corrigez le champ en rouge.</p>
     <?php endif; ?>
 
     <div class="card">

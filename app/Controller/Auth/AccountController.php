@@ -8,6 +8,7 @@ use App\Controller\BaseController;
 use App\Model\Auth\User;
 use App\Utils\Auth;
 use App\Utils\AuthValidator;
+use App\Utils\Flash;
 use flight\Engine;
 
 /**
@@ -16,19 +17,14 @@ use flight\Engine;
  */
 class AccountController extends BaseController
 {
-    // Message affiché après un enregistrement réussi : /account?succes=profil
-    private const SUCCES = [
-        'profil' => 'Vos informations ont été enregistrées.',
-        'mot-de-passe' => 'Votre mot de passe a été changé.',
-        'preferences' => 'Vos préférences ont été enregistrées.',
-    ];
-
     private Auth $auth;
+    private Flash $flash;
 
-    public function __construct(Engine $app, Auth $auth)
+    public function __construct(Engine $app, Auth $auth, Flash $flash)
     {
         parent::__construct($app);
         $this->auth = $auth;
+        $this->flash = $flash;
     }
 
     /** GET /account */
@@ -72,7 +68,8 @@ class AccountController extends BaseController
 
         // Le rôle ne fait pas partie du formulaire : il ne peut pas être changé ici
         $user->modifierProfil($saisie['nom'], $saisie['email']);
-        $this->app->redirect('/account?succes=profil');
+        $this->flash->succes('Vos informations ont été enregistrées.');
+        $this->app->redirect('/account');
     }
 
     /** POST /account/mot-de-passe : l'ancien mot de passe est obligatoire */
@@ -96,7 +93,8 @@ class AccountController extends BaseController
         }
 
         $user->changePassword($this->input('password'));
-        $this->app->redirect('/account?succes=mot-de-passe');
+        $this->flash->succes('Votre mot de passe a été changé.');
+        $this->app->redirect('/account');
     }
 
     /** POST /account/preferences : langue et notifications, gardées en base */
@@ -116,7 +114,8 @@ class AccountController extends BaseController
 
         // Une case non cochée n'est pas envoyée par le navigateur
         $user->modifierPreferences($langue, $this->input('notifications') === '1');
-        $this->app->redirect('/account?succes=preferences');
+        $this->flash->succes('Vos préférences ont été enregistrées.');
+        $this->app->redirect('/account');
     }
 
     /** $saisie : nom et e-mail tapés, ré-affichés si le formulaire contient une erreur */
@@ -126,7 +125,6 @@ class AccountController extends BaseController
             'user' => $user,
             'erreurs' => $erreurs,
             'saisie' => $saisie + ['nom' => (string) $user->nom, 'email' => $user->email],
-            'succes' => self::SUCCES[$this->query('succes')] ?? null,
         ], $status);
     }
 }

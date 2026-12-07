@@ -8,7 +8,7 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Panier' 
     <h1>Valider la commande</h1>
 
     <?php if (isset($erreurs['panier'])): ?>
-        <p class="alert-error"><?= $e($erreurs['panier']) ?></p>
+        <p class="alert-error" role="alert"><strong>Erreur :</strong> <?= $e($erreurs['panier']) ?></p>
     <?php endif; ?>
 
     <table>

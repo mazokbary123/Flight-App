@@ -102,9 +102,11 @@ $labelsStatut = ['en_attente' => 'En attente', 'expediee' => 'Expediee', 'livree
 </div>
 <?php endif; ?>
 
-<?php if ($commandesRecentes !== []): ?>
 <div class="card">
     <h2>Dernieres commandes</h2>
+    <?php if ($commandesRecentes === []): ?>
+    <p class="empty muted">Aucune commande pour le moment.</p>
+    <?php else: ?>
     <table>
         <tr>
             <th>#</th>
@@ -123,8 +125,8 @@ $labelsStatut = ['en_attente' => 'En attente', 'expediee' => 'Expediee', 'livree
             </tr>
         <?php endforeach; ?>
     </table>
+    <?php endif; ?>
 </div>
-<?php endif; ?>
 
 <div class="card">
     <h2>Raccourcis</h2>

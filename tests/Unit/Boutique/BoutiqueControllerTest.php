@@ -77,12 +77,12 @@ class BoutiqueControllerTest extends AuthTestCase
 
     private function produits(): ProduitController
     {
-        return new ProduitController($this->app, $this->db, $this->auth);
+        return new ProduitController($this->app, $this->db, $this->auth, $this->flash);
     }
 
     private function commandes(): CommandeController
     {
-        return new CommandeController($this->app, $this->db, $this->auth);
+        return new CommandeController($this->app, $this->db, $this->auth, $this->flash);
     }
 
     // ===================== Besoin 2 : autorisation =====================
@@ -125,7 +125,7 @@ class BoutiqueControllerTest extends AuthTestCase
     {
         $admin = $this->connecter('admin@gmail.com');
         $client = $this->createUser('client@example.com');
-        $controller = new UtilisateurController($this->app, $this->db, $this->auth);
+        $controller = new UtilisateurController($this->app, $this->db, $this->auth, $this->flash);
 
         $this->post(['role' => 'client']);
         $controller->changerRole((string) $admin->id);
@@ -145,7 +145,7 @@ class BoutiqueControllerTest extends AuthTestCase
         $this->post(['role' => 'admin']);
         $this->app->expects($this->once())->method('redirect')->with('/admin/utilisateurs?q=client&page=2');
 
-        (new UtilisateurController($this->app, $this->db, $this->auth))->changerRole((string) $client->id);
+        (new UtilisateurController($this->app, $this->db, $this->auth, $this->flash))->changerRole((string) $client->id);
 
         $this->assertSame('admin', $this->db->fetchField('SELECT role FROM user WHERE id = ?', [$client->id]));
     }
@@ -379,5 +379,46 @@ class BoutiqueControllerTest extends AuthTestCase
         );
 
         (new TableauBordController($this->app, $this->db))->index();
+    }
+
+    // ===================== Besoin 10 : retour utilisateur =====================
+
+    public function testFlashMessageIsShownOnlyOnce(): void
+    {
+        $this->flash->succes('Enregistré.');
+        $this->flash->erreur('Problème.');
+
+        $this->assertSame([
+            ['type' => 'succes', 'texte' => 'Enregistré.'],
+            ['type' => 'erreur', 'texte' => 'Problème.'],
+        ], $this->flash->lire());
+        $this->assertSame([], $this->flash->lire(), 'déjà affiché : effacé');
+    }
+
+    public function testEachActionGivesFeedback(): void
+    {
+        $this->connecter('client@example.com');
+        $nom = (string) $this->db->fetchField('SELECT nom FROM produit WHERE id = 1');
+
+        $this->post(['quantite' => '1']);
+        $this->produits()->ajouterAuPanier('1');
+        $this->assertSame([['type' => 'succes', 'texte' => '« ' . $nom . ' » ajouté au panier.']], $this->flash->lire());
+
+        $this->post(['adresse' => 'Lot II A 12, Antananarivo']);
+        $this->commandes()->valider();
+        $messages = $this->flash->lire();
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString('est enregistrée', $messages[0]['texte']);
+    }
+
+    public function testFailedFormGivesNoSuccessMessage(): void
+    {
+        $this->connecter('client@example.com');
+        $this->post(['quantite' => '0']);
+
+        $this->produits()->ajouterAuPanier('1');
+
+        $this->assertSame(422, $this->response->status());
+        $this->assertSame([], $this->flash->lire());
     }
 }

@@ -11,6 +11,7 @@ use App\Model\Boutique\PanierLigne;
 use App\Model\Boutique\Produit;
 use App\Utils\Auth;
 use App\Utils\BoutiqueValidator;
+use App\Utils\Flash;
 use flight\database\SimplePdo;
 use flight\Engine;
 
@@ -27,12 +28,14 @@ class ProduitController extends BaseController
 
     private SimplePdo $db;
     private Auth $auth;
+    private Flash $flash;
 
-    public function __construct(Engine $app, SimplePdo $db, Auth $auth)
+    public function __construct(Engine $app, SimplePdo $db, Auth $auth, Flash $flash)
     {
         parent::__construct($app);
         $this->db = $db;
         $this->auth = $auth;
+        $this->flash = $flash;
     }
 
     // ===================== CLIENT =====================
@@ -72,6 +75,7 @@ class ProduitController extends BaseController
         }
 
         $panier->definirQuantite($user->id, $produit->id, $dejaAuPanier + (int) $quantite);
+        $this->flash->succes('« ' . $produit->nom . ' » ajouté au panier.');
         $this->app->redirect('/panier');
     }
 
@@ -102,6 +106,7 @@ class ProduitController extends BaseController
 
         $produit = new Produit($this->db);
         $produit->creer($this->nettoyer($saisie));
+        $this->flash->succes('Produit « ' . $produit->nom . ' » créé.');
         $this->app->redirect('/produits/' . $produit->id);
     }
 
@@ -134,6 +139,7 @@ class ProduitController extends BaseController
         }
 
         $produit->modifier($this->nettoyer($saisie));
+        $this->flash->succes('Modifications de « ' . $produit->nom . ' » enregistrées.');
         $this->app->redirect('/produits/' . $produit->id);
     }
 
@@ -149,6 +155,7 @@ class ProduitController extends BaseController
 
         $produit->supprimer();
         (new JournalAction($this->db))->enregistrer('produit', $produit->id, 'suppression', $admin->id, $produit->nom);
+        $this->flash->succes('« ' . $produit->nom . ' » placé dans la corbeille.');
         $this->app->redirect('/admin/produits');
     }
 
@@ -184,6 +191,7 @@ class ProduitController extends BaseController
 
         $produit->restaurer();
         (new JournalAction($this->db))->enregistrer('produit', $produit->id, 'restauration', $admin->id, $produit->nom);
+        $this->flash->succes('« ' . $produit->nom . ' » restauré : il est de nouveau dans le catalogue.');
         $this->app->redirect('/admin/produits');
     }
 
@@ -211,6 +219,7 @@ class ProduitController extends BaseController
         $nom = $produit->nom;
         $produit->supprimerDefinitivement();
         (new JournalAction($this->db))->enregistrer('produit', (int) $id, 'suppression_definitive', $admin->id, $nom);
+        $this->flash->succes('« ' . $nom . ' » supprimé définitivement.');
         $this->app->redirect('/admin/corbeille');
     }
 

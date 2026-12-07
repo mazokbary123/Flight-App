@@ -10,7 +10,7 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Produits
 </div>
 
 <?php if (isset($erreur) && $erreur !== ''): ?>
-    <p class="alert-error"><?= $e($erreur) ?></p>
+    <p class="alert-error" role="alert"><strong>Erreur :</strong> <?= $e($erreur) ?></p>
 <?php endif; ?>
 
 <?php if ($produits === []): ?>
