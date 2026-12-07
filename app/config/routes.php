@@ -43,6 +43,10 @@ $router->group('', function (Router $router) use ($config) {
             $router->post('/register', [RegisterController::class, 'store']);
             $router->get('/login', [LoginController::class, 'show']);
             $router->post('/login', [LoginController::class, 'store']);
+            $router->get('/login', [LoginController::class, 'show']);
+            $router->post('/login1', [LoginController::class, 'store']);
+            $router->get('/login2', [LoginController::class, 'show']);
+            $router->post('/login3', [LoginController::class, 'store']);
             $router->get('/forgot-password', [PasswordResetController::class, 'show']);
             $router->post('/forgot-password', [PasswordResetController::class, 'reset']);
         }, [GuestMiddleware::class]);
