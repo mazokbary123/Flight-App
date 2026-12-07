@@ -88,7 +88,15 @@ class Produit extends BaseModel
 
     public function supprimer(): void
     {
+        // On le retire aussi des paniers
+        $this->related(PanierLigne::class)->eq('produit_id', $this->id)->deleteAll();
         $this->delete();
+    }
+
+    /** Un produit déjà commandé ne se supprime pas : les anciennes commandes doivent rester lisibles. */
+    public function estDejaCommande(): bool
+    {
+        return $this->related(CommandeLigne::class)->eq('produit_id', $this->id)->count() > 0;
     }
 
     /** Un autre produit porte-t-il déjà ce nom ? */

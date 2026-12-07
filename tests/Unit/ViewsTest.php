@@ -6,6 +6,8 @@ namespace Tests\Unit;
 
 use App\Model\Auth\User;
 use App\Model\Boutique\Categorie;
+use App\Model\Boutique\Commande;
+use App\Model\Boutique\PanierLigne;
 use App\Model\Boutique\Produit;
 use App\Utils\ViewFactory;
 use flight\database\SimplePdo;
@@ -153,20 +155,54 @@ class ViewsTest extends TestCase
         $this->assertStringContainsString('Aucun produit ne correspond à votre recherche.', $html);
     }
 
-    public function testProduitShowsBackLink(): void
+    public function testProduitShowsErrorAndBackLink(): void
     {
         $this->view->set(['current_user' => $this->client()]);
         $produit = new Produit($this->db);
         $produit->trouver(1);
-        $produit->description = self::XSS;
         $html = $this->render('boutique/produit', [
-            'produit' => $produit, 'similaires' => $produit->similaires(4),
+            'produit' => $produit, 'similaires' => $produit->similaires(4), 'dansPanier' => 2,
+            'erreurs' => ['quantite' => self::XSS], 'quantite' => self::XSS,
             'retour' => ['q' => '', 'categorie' => '1', 'page' => '2'],
         ]);
 
         $this->assertStringContainsString('href="/produits?categorie=1&amp;page=2">← Retour au catalogue', $html);
-        $this->assertStringContainsString('Dans la même catégorie', $html);
+        $this->assertStringContainsString('Déjà 2 dans', $html);
         $this->assertStringNotContainsString('/modifier', $html, 'bouton Modifier réservé à l\'admin');
+    }
+
+    public function testPanierAndOrderPages(): void
+    {
+        $user = $this->client();
+        $this->view->set(['current_user' => $user]);
+        $panier = new PanierLigne($this->db);
+        $this->assertStringContainsString('Votre panier est vide.', $this->render('boutique/panier', ['lignes' => [], 'total' => 0, 'erreurs' => [], 'saisies' => []]));
+
+        $panier->definirQuantite($user->id, 1, 2);
+        $lignes = $panier->lignesDe($user->id);
+        $html = $this->render('boutique/panier', ['lignes' => $lignes, 'total' => PanierLigne::total($lignes), 'erreurs' => [1 => self::XSS], 'saisies' => [1 => '99']]);
+        $this->assertStringContainsString('value="99"', $html);
+
+        $form = $this->render('boutique/commande_form', ['lignes' => $lignes, 'total' => 1, 'adresse' => self::XSS, 'erreurs' => ['adresse' => self::XSS, 'panier' => self::XSS]]);
+        $this->assertStringContainsString('data-once', $form);
+
+        $commande = (new Commande($this->db))->passerCommande($user->id, 'Lot II A 12, Antananarivo');
+        $filtres = ['q' => '', 'statut' => '', 'tri' => '', 'ordre' => ''];
+        $liste = $this->render('boutique/commandes', [
+            'commandes' => (new Commande($this->db))->lister($filtres, $user->id, 0, 10),
+            'total' => 1, 'page' => 1, 'nombreDePages' => 1, 'filtres' => $filtres,
+        ]);
+        $this->assertStringContainsString('href="/commandes/' . $commande->id . '"', $liste);
+        $this->assertStringContainsString('En attente', $liste);
+
+        $detail = new Commande($this->db);
+        $detail->trouverPour($commande->id, $user);
+        $html = $this->render('boutique/commande', [
+            'commande' => $detail, 'lignes' => $detail->lignes(), 'historique' => $detail->historique(),
+            'estAdmin' => false, 'peutAnnuler' => true, 'statutsSuivants' => [], 'erreur' => self::XSS,
+        ]);
+        $this->assertStringContainsString('Annuler la commande', $html);
+        $this->assertStringNotContainsString('/statut', $html);
     }
 
     public function testAdminPages(): void
@@ -195,6 +231,9 @@ class ViewsTest extends TestCase
         $produit->trouver(1);
         $html = $this->render('admin/produit_form', ['produit' => $produit, 'categories' => $categories, 'erreurs' => [], 'valeurs' => ['nom' => 'x', 'categorie_id' => '1', 'prix' => '1', 'stock' => '1', 'description' => '']]);
         $this->assertStringContainsString('action="/admin/produits/1/supprimer"', $html);
+
+        $html = $this->render('admin/commandes', ['commandes' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => ['q' => '', 'statut' => 'annulee', 'tri' => '', 'ordre' => '']]);
+        $this->assertStringContainsString('Aucune commande', $html);
 
         $client = $this->client();
         $filtres = ['q' => '', 'role' => '', 'tri' => '', 'ordre' => ''];

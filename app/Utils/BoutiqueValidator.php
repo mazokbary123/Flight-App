@@ -43,6 +43,34 @@ final class BoutiqueValidator
         return $erreurs;
     }
 
+    /** $disponible : combien on peut encore en ajouter. */
+    public static function verifierQuantite(string $saisie, int $disponible): array
+    {
+        if ($disponible < 1) {
+            return ['quantite' => 'Plus de stock disponible pour ce produit.'];
+        }
+
+        $quantite = self::entier($saisie);
+        if ($quantite === null || $quantite < 1 || $quantite > $disponible) {
+            return ['quantite' => 'La quantité doit être un nombre entier entre 1 et ' . $disponible . '.'];
+        }
+
+        return [];
+    }
+
+    public static function verifierAdresse(string $adresse): array
+    {
+        $longueur = mb_strlen(trim($adresse));
+        if ($longueur < 10) {
+            return ['adresse' => 'Indiquez une adresse de livraison complète (au moins 10 caractères).'];
+        }
+        if ($longueur > 255) {
+            return ['adresse' => 'L\'adresse ne doit pas dépasser 255 caractères.'];
+        }
+
+        return [];
+    }
+
     /** Nombre entier positif écrit avec des chiffres seulement, sinon null (refuse « 12,5 », « -4 », « abc »). */
     public static function entier(string $saisie): ?int
     {

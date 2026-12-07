@@ -30,6 +30,49 @@ CREATE INDEX IF NOT EXISTS idx_produit_categorie ON produit (categorie_id);
 CREATE INDEX IF NOT EXISTS idx_produit_nom ON produit (nom);
 CREATE INDEX IF NOT EXISTS idx_produit_prix ON produit (prix);
 
+-- Panier gardé en base : il survit au rafraîchissement et à la déconnexion.
+CREATE TABLE IF NOT EXISTS panier_ligne (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+    produit_id INTEGER NOT NULL REFERENCES produit(id),
+    quantite INTEGER NOT NULL CHECK (quantite > 0),
+    UNIQUE (user_id, produit_id)
+);
+
+CREATE TABLE IF NOT EXISTS commande (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES user(id),
+    statut TEXT NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente', 'expediee', 'livree', 'annulee')),
+    adresse TEXT NOT NULL,
+    total INTEGER NOT NULL CHECK (total >= 0),
+    cree_le TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_commande_user ON commande (user_id, cree_le);
+CREATE INDEX IF NOT EXISTS idx_commande_statut ON commande (statut, cree_le);
+
+-- Prix copié au moment de la commande : un changement de prix ne modifie pas les anciennes commandes.
+CREATE TABLE IF NOT EXISTS commande_ligne (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    commande_id INTEGER NOT NULL REFERENCES commande(id) ON DELETE CASCADE,
+    produit_id INTEGER NOT NULL REFERENCES produit(id),
+    quantite INTEGER NOT NULL CHECK (quantite > 0),
+    prix_unitaire INTEGER NOT NULL CHECK (prix_unitaire > 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_commande_ligne_commande ON commande_ligne (commande_id);
+
+-- Besoin 5 : historique des changements de statut d'une commande.
+CREATE TABLE IF NOT EXISTS commande_historique (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    commande_id INTEGER NOT NULL REFERENCES commande(id) ON DELETE CASCADE,
+    statut TEXT NOT NULL,
+    auteur_id INTEGER REFERENCES user(id),
+    cree_le TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_commande_historique_commande ON commande_historique (commande_id, cree_le);
+
 -- Données de test
 INSERT INTO categorie (id, nom) VALUES
     (1, 'Vêtements'),

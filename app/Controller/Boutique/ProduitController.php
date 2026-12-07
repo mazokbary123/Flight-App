@@ -6,7 +6,9 @@ namespace App\Controller\Boutique;
 
 use App\Controller\BaseController;
 use App\Model\Boutique\Categorie;
+use App\Model\Boutique\PanierLigne;
 use App\Model\Boutique\Produit;
+use App\Utils\Auth;
 use App\Utils\BoutiqueValidator;
 use flight\database\SimplePdo;
 use flight\Engine;
@@ -23,11 +25,13 @@ class ProduitController extends BaseController
     private const CHAMPS = ['nom', 'categorie_id', 'prix', 'stock', 'description'];
 
     private SimplePdo $db;
+    private Auth $auth;
 
-    public function __construct(Engine $app, SimplePdo $db)
+    public function __construct(Engine $app, SimplePdo $db, Auth $auth)
     {
         parent::__construct($app);
         $this->db = $db;
+        $this->auth = $auth;
     }
 
     // ===================== CLIENT =====================
@@ -41,18 +45,33 @@ class ProduitController extends BaseController
     /** GET /produits/@id : la fiche d'un produit */
     public function fiche(string $id): void
     {
+        $this->afficherFiche((int) $id, [], '1', 200);
+    }
+
+    /** POST /produits/@id/panier */
+    public function ajouterAuPanier(string $id): void
+    {
+        $user = $this->auth->user();
         $produit = new Produit($this->db);
-        if (!$produit->trouver((int) $id)) {
+        if ($user === null || !$produit->trouver((int) $id)) {
             $this->notFound('Ce produit n\'existe pas.');
             return;
         }
 
-        $this->app->render('boutique/produit', [
-            'produit' => $produit,
-            'similaires' => $produit->similaires(4),
-            // Filtres + page de la liste d'où l'on vient : le lien « Retour » les garde
-            'retour' => $this->queries(array_merge(self::FILTRES, ['page'])),
-        ]);
+        // On ne peut pas dépasser le stock, en comptant ce qui est déjà dans le panier
+        $panier = new PanierLigne($this->db);
+        $dejaAuPanier = $panier->quantiteDe($user->id, $produit->id);
+        $disponible = $produit->stock - $dejaAuPanier;
+
+        $quantite = $this->input('quantite');
+        $erreurs = BoutiqueValidator::verifierQuantite($quantite, $disponible);
+        if ($erreurs !== []) {
+            $this->afficherFiche($produit->id, $erreurs, $quantite, 422);
+            return;
+        }
+
+        $panier->definirQuantite($user->id, $produit->id, $dejaAuPanier + (int) $quantite);
+        $this->app->redirect('/panier');
     }
 
     // ===================== ADMIN (CRUD) =====================
@@ -126,6 +145,12 @@ class ProduitController extends BaseController
             return;
         }
 
+        if ($produit->estDejaCommande()) {
+            $erreurs = ['general' => 'Ce produit figure dans des commandes : il ne peut pas être supprimé. Mettez son stock à 0 pour arrêter sa vente.'];
+            $this->afficherFormulaire($produit, $this->valeursDe($produit), $erreurs, 409);
+            return;
+        }
+
         $produit->supprimer();
         $this->app->redirect('/admin/produits');
     }
@@ -181,6 +206,28 @@ class ProduitController extends BaseController
             'filtres' => $filtres,
             'categories' => (new Categorie($this->db))->lister(),
         ]);
+    }
+
+    private function afficherFiche(int $id, array $erreurs, string $quantite, int $status): void
+    {
+        $produit = new Produit($this->db);
+        if (!$produit->trouver($id)) {
+            $this->notFound('Ce produit n\'existe pas.');
+            return;
+        }
+
+        $user = $this->auth->user();
+        $dansPanier = $user === null ? 0 : (new PanierLigne($this->db))->quantiteDe($user->id, $id);
+
+        $this->renderWithStatus('boutique/produit', [
+            'produit' => $produit,
+            'similaires' => $produit->similaires(4),
+            'dansPanier' => $dansPanier,
+            'erreurs' => $erreurs,
+            'quantite' => $quantite,
+            // Filtres + page de la liste d'où l'on vient : le lien « Retour » les garde
+            'retour' => $this->queries(array_merge(self::FILTRES, ['page'])),
+        ], $status);
     }
 
     private function afficherFormulaire(?Produit $produit, array $valeurs, array $erreurs, int $status): void

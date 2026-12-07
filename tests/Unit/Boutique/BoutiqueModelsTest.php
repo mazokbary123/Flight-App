@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Boutique;
 
 use App\Model\Auth\User;
+use App\Model\Boutique\Commande;
+use App\Model\Boutique\CommandeException;
+use App\Model\Boutique\PanierLigne;
 use App\Model\Boutique\Produit;
 use flight\database\SimplePdo;
 use PHPUnit\Framework\TestCase;
@@ -25,6 +28,19 @@ class BoutiqueModelsTest extends TestCase
     private function client(string $email = 'client@example.com'): User
     {
         return (new User($this->db))->register($email, 'secret-123');
+    }
+
+    private function admin(): User
+    {
+        $admin = new User($this->db);
+        $admin->findByEmail('admin@gmail.com');
+
+        return $admin;
+    }
+
+    private function stock(int $produitId): int
+    {
+        return (int) $this->db->fetchField('SELECT stock FROM produit WHERE id = ?', [$produitId]);
     }
 
     private function filtresProduit(array $changements = []): array
@@ -101,6 +117,106 @@ class BoutiqueModelsTest extends TestCase
 
         $lu->supprimer();
         $this->assertFalse((new Produit($this->db))->trouver($id));
+    }
+
+    public function testOrderedProductCannotBeDeleted(): void
+    {
+        $user = $this->client();
+        (new PanierLigne($this->db))->definirQuantite($user->id, 1, 1);
+        (new Commande($this->db))->passerCommande($user->id, 'Lot II A 12, Antananarivo');
+
+        $produit = new Produit($this->db);
+        $produit->trouver(1);
+        $this->assertTrue($produit->estDejaCommande());
+    }
+
+    public function testPasserCommandeDecrementsStockAndEmptiesCart(): void
+    {
+        $user = $this->client();
+        $panier = new PanierLigne($this->db);
+        $avant = $this->stock(1);
+        $panier->definirQuantite($user->id, 1, 2);
+
+        $commande = (new Commande($this->db))->passerCommande($user->id, 'Lot II A 12, Antananarivo');
+
+        $this->assertSame($avant - 2, $this->stock(1));
+        $this->assertSame([], $panier->lignesDe($user->id));
+        $this->assertCount(1, $commande->lignes());
+        $this->assertCount(1, $commande->historique());
+
+        // Double envoi : le panier est vide, pas de 2e commande
+        try {
+            (new Commande($this->db))->passerCommande($user->id, 'Lot II A 12, Antananarivo');
+            $this->fail('Une commande sur un panier vide doit être refusée.');
+        } catch (CommandeException $exception) {
+            $this->assertSame('Votre panier est vide.', $exception->getMessage());
+        }
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM commande'));
+    }
+
+    public function testInsufficientStockCancelsEverything(): void
+    {
+        $user = $this->client();
+        $panier = new PanierLigne($this->db);
+        $panier->definirQuantite($user->id, 1, 1);
+        $panier->definirQuantite($user->id, 2, 1);
+        $this->db->runQuery('UPDATE produit SET stock = 0 WHERE id = 2');
+        $avant = $this->stock(1);
+
+        try {
+            (new Commande($this->db))->passerCommande($user->id, 'Lot II A 12, Antananarivo');
+            $this->fail('Stock insuffisant attendu.');
+        } catch (CommandeException $exception) {
+            $this->assertStringContainsString('Stock insuffisant', $exception->getMessage());
+        }
+
+        $this->assertSame($avant, $this->stock(1), 'transaction annulée');
+        $this->assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM commande'));
+        $this->assertCount(2, $panier->lignesDe($user->id), 'le panier est conservé');
+    }
+
+    public function testOwnershipAndStatusChanges(): void
+    {
+        $alice = $this->client('alice@example.com');
+        $bob = $this->client('bob@example.com');
+        (new PanierLigne($this->db))->definirQuantite($alice->id, 1, 3);
+        $avant = $this->stock(1);
+        $id = (new Commande($this->db))->passerCommande($alice->id, 'Lot II A 12, Antananarivo')->id;
+
+        $this->assertFalse((new Commande($this->db))->trouverPour($id, $bob), 'Bob ne voit pas la commande d\'Alice');
+        $this->assertTrue((new Commande($this->db))->trouverPour($id, $this->admin()));
+
+        $commande = new Commande($this->db);
+        $this->assertTrue($commande->trouverPour($id, $alice));
+        $this->assertTrue($commande->peutEtreAnnuleePar($alice));
+        $this->assertFalse($commande->peutEtreAnnuleePar($bob));
+
+        $commande->changerStatut('expediee', $this->admin()->id);
+        $this->assertFalse($commande->peutEtreAnnuleePar($alice), 'expédiée : plus annulable');
+
+        try {
+            $commande->changerStatut('annulee', $this->admin()->id);
+            $this->fail('Changement interdit attendu.');
+        } catch (CommandeException $exception) {
+            $this->assertStringContainsString('Impossible', $exception->getMessage());
+        }
+
+        $commande->changerStatut('livree', $this->admin()->id);
+        $this->assertCount(3, $commande->historique());
+        $this->assertSame($avant - 3, $this->stock(1));
+    }
+
+    public function testCancellationRestocks(): void
+    {
+        $user = $this->client();
+        (new PanierLigne($this->db))->definirQuantite($user->id, 1, 2);
+        $avant = $this->stock(1);
+        $commande = (new Commande($this->db))->passerCommande($user->id, 'Lot II A 12, Antananarivo');
+
+        $commande->changerStatut('annulee', $user->id);
+
+        $this->assertSame($avant, $this->stock(1));
+        $this->assertSame('annulee', $this->db->fetchField('SELECT statut FROM commande WHERE id = ?', [$commande->id]));
     }
 
     public function testChangerRole(): void

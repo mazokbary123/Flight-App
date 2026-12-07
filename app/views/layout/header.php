@@ -86,11 +86,14 @@
                 <?php if ($current_user->isAdmin()): ?>
                     <!-- Menu administrateur -->
                     <a href="<?= $e($url('admin/produits')) ?>">Produits</a>
+                    <a href="<?= $e($url('admin/commandes')) ?>">Commandes</a>
                     <a href="<?= $e($url('admin/utilisateurs')) ?>">Autorisations</a>
                 <?php else: ?>
                     <!-- Menu client -->
                     <a href="<?= $e($url('')) ?>">Accueil</a>
                     <a href="<?= $e($url('produits')) ?>">Catalogue</a>
+                    <a href="<?= $e($url('panier')) ?>">Panier</a>
+                    <a href="<?= $e($url('commandes')) ?>">Mes commandes</a>
                 <?php endif; ?>
                 <a href="<?= $e($url('account')) ?>">Mon compte</a>
                 <form method="post" action="<?= $e($url('logout')) ?>">

@@ -14,6 +14,8 @@ use App\Controller\Auth\PasswordResetController;
 use App\Controller\Auth\RegisterController;
 use App\Controller\Auth\UtilisateurController;
 use App\Controller\Boutique\AccueilController;
+use App\Controller\Boutique\CommandeController;
+use App\Controller\Boutique\PanierController;
 use App\Controller\Boutique\ProduitController;
 use App\Controller\HomeController;
 use App\Middleware\AdminMiddleware;
@@ -53,6 +55,19 @@ $router->group('', function (Router $router) use ($config) {
             // Produits
             $router->get('/produits', [ProduitController::class, 'catalogue']);
             $router->get('/produits/@id:[0-9]+', [ProduitController::class, 'fiche']);
+            $router->post('/produits/@id:[0-9]+/panier', [ProduitController::class, 'ajouterAuPanier']);
+
+            // Panier
+            $router->get('/panier', [PanierController::class, 'afficher']);
+            $router->post('/panier/@id:[0-9]+', [PanierController::class, 'modifierQuantite']);
+            $router->post('/panier/@id:[0-9]+/retirer', [PanierController::class, 'retirer']);
+
+            // Commandes
+            $router->get('/commande', [CommandeController::class, 'formulaire']);
+            $router->post('/commande', [CommandeController::class, 'valider']);
+            $router->get('/commandes', [CommandeController::class, 'mesCommandes']);
+            $router->get('/commandes/@id:[0-9]+', [CommandeController::class, 'detail']);
+            $router->post('/commandes/@id:[0-9]+/annuler', [CommandeController::class, 'annuler']);
 
             // ---------- ADMINISTRATEURS seulement ----------
             $router->group('/admin', function (Router $router) {
@@ -64,6 +79,10 @@ $router->group('', function (Router $router) use ($config) {
                 $router->post('/produits/@id:[0-9]+', [ProduitController::class, 'modifier']);
                 $router->post('/produits/@id:[0-9]+/supprimer', [ProduitController::class, 'supprimer']);
 
+                // Commandes
+                $router->get('/commandes', [CommandeController::class, 'adminListe']);
+                $router->post('/commandes/@id:[0-9]+/statut', [CommandeController::class, 'changerStatut']);
+
                 // Autorisations (rôles)
                 $router->get('/utilisateurs', [UtilisateurController::class, 'liste']);
                 $router->post('/utilisateurs/@id:[0-9]+/role', [UtilisateurController::class, 'changerRole']);
@@ -73,6 +92,11 @@ $router->group('', function (Router $router) use ($config) {
             $router->group('/api', function (Router $router) {
                 $router->get('/produits', [ProduitController::class, 'apiListe']);
                 $router->get('/produits/@id:[0-9]+', [ProduitController::class, 'apiFiche']);
+                $router->get('/commandes', [CommandeController::class, 'apiMesCommandes']);
+                $router->get('/commandes/@id:[0-9]+', [CommandeController::class, 'apiDetail']);
+                $router->group('/admin', function (Router $router) {
+                    $router->get('/commandes', [CommandeController::class, 'apiToutes']);
+                }, [AdminMiddleware::class]);
             });
         }, [AuthMiddleware::class]);
     }, [CsrfMiddleware::class]);

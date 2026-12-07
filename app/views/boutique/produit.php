@@ -1,5 +1,5 @@
 <?php
-// Fiche d'un produit. Variables : $produit, $similaires, $retour (filtres de la liste)
+// Fiche d'un produit. Variables : $produit, $similaires, $dansPanier, $erreurs, $quantite, $retour (filtres de la liste)
 $title = $produit->nom;
 $lienRetour = $url('produits', $retour);
 require __DIR__ . '/../layout/header.php';
@@ -21,6 +21,22 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Catalogu
         <p><span class="badge">En stock : <?= $e($produit->stock) ?></span></p>
     <?php else: ?>
         <p><span class="badge out">Rupture de stock</span></p>
+    <?php endif; ?>
+
+    <?php if ($dansPanier > 0): ?>
+        <p class="muted">Déjà <?= $e($dansPanier) ?> dans <a href="<?= $e($url('panier')) ?>">votre panier</a>.</p>
+    <?php endif; ?>
+
+    <?php if ($produit->stock > 0): ?>
+        <form class="inline" method="post" action="<?= $e($url('produits/' . $produit->id . '/panier', $retour)) ?>" data-once>
+            <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
+            <label for="quantite">Quantité</label>
+            <input class="qty" id="quantite" name="quantite" type="number" min="1" max="<?= $e($produit->stock) ?>" value="<?= $e($quantite) ?>">
+            <button type="submit" class="button">Ajouter au panier</button>
+        </form>
+        <?php if (isset($erreurs['quantite'])): ?>
+            <p class="error"><?= $e($erreurs['quantite']) ?></p>
+        <?php endif; ?>
     <?php endif; ?>
 </div>
 

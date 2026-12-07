@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Boutique;
 
 use App\Controller\Auth\UtilisateurController;
+use App\Controller\Boutique\CommandeController;
 use App\Controller\Boutique\ProduitController;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
 use App\Model\Auth\User;
+use App\Model\Boutique\Commande;
+use App\Model\Boutique\PanierLigne;
 use App\Utils\Config;
 use flight\Engine;
 use flight\net\Request;
@@ -18,7 +21,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Tests\Unit\Auth\AuthTestCase;
 
 /**
- * Contrôleurs et middlewares de la boutique : droits, formulaires.
+ * Contrôleurs et middlewares de la boutique : droits, propriété des données, formulaires, double envoi.
  */
 class BoutiqueControllerTest extends AuthTestCase
 {
@@ -64,9 +67,21 @@ class BoutiqueControllerTest extends AuthTestCase
         return $user;
     }
 
+    private function commandeDe(User $user): int
+    {
+        (new PanierLigne($this->db))->definirQuantite($user->id, 1, 1);
+
+        return (new Commande($this->db))->passerCommande($user->id, 'Lot II A 12, Antananarivo')->id;
+    }
+
     private function produits(): ProduitController
     {
-        return new ProduitController($this->app, $this->db);
+        return new ProduitController($this->app, $this->db, $this->auth);
+    }
+
+    private function commandes(): CommandeController
+    {
+        return new CommandeController($this->app, $this->db, $this->auth);
     }
 
     // ===================== Besoin 2 : autorisation =====================
@@ -134,7 +149,77 @@ class BoutiqueControllerTest extends AuthTestCase
         $this->assertSame('admin', $this->db->fetchField('SELECT role FROM user WHERE id = ?', [$client->id]));
     }
 
+    public function testOtherClientsOrderIs404OnPageAndApi(): void
+    {
+        $alice = $this->createUser('alice@example.com');
+        $id = $this->commandeDe($alice);
+        $this->connecter('bob@example.com');
+
+        $this->app->expects($this->once())->method('render')->with('errors/404');
+        $this->commandes()->detail((string) $id);
+        $this->assertSame(404, $this->response->status());
+
+        $this->app->expects($this->once())->method('json')->with(['erreur' => 'Commande introuvable.'], 404);
+        $this->commandes()->apiDetail((string) $id);
+    }
+
+    public function testOwnerCanCancelPendingOrder(): void
+    {
+        $alice = $this->connecter('alice@example.com');
+        $id = $this->commandeDe($alice);
+        $this->app->expects($this->once())->method('redirect')->with('/commandes/' . $id);
+
+        $this->commandes()->annuler((string) $id);
+
+        $this->assertSame('annulee', $this->db->fetchField('SELECT statut FROM commande WHERE id = ?', [$id]));
+    }
+
     // ===================== Besoin 6 : formulaires =====================
+
+    public function testAddToCartRefusesMoreThanStockAndKeepsInput(): void
+    {
+        $this->connecter('client@example.com');
+        $stock = (int) $this->db->fetchField('SELECT stock FROM produit WHERE id = 1');
+        $this->post(['quantite' => (string) ($stock + 1)]);
+        $this->app->expects($this->once())->method('render')->with('boutique/produit', $this->callback(
+            static function (array $data) use ($stock): bool {
+                return $data['quantite'] === (string) ($stock + 1) && isset($data['erreurs']['quantite']);
+            }
+        ));
+
+        $this->produits()->ajouterAuPanier('1');
+
+        $this->assertSame(422, $this->response->status());
+    }
+
+    public function testAddToCartRedirectsToCart(): void
+    {
+        $user = $this->connecter('client@example.com');
+        $this->post(['quantite' => '2']);
+        $this->app->expects($this->once())->method('redirect')->with('/panier');
+
+        $this->produits()->ajouterAuPanier('1');
+
+        $this->assertSame(2, (new PanierLigne($this->db))->quantiteDe($user->id, 1));
+    }
+
+    public function testOrderFormValidatesAddressAndDoubleSubmitCreatesOneOrder(): void
+    {
+        $user = $this->connecter('client@example.com');
+        (new PanierLigne($this->db))->definirQuantite($user->id, 1, 1);
+
+        $this->post(['adresse' => 'Tana']);
+        $this->commandes()->valider();
+        $this->assertSame(422, $this->response->status());
+        $this->assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM commande'));
+
+        $this->post(['adresse' => 'Lot II A 12, Antananarivo']);
+        $this->app->expects($this->exactly(2))->method('redirect');
+        $this->commandes()->valider();
+        $this->commandes()->valider();
+
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM commande'));
+    }
 
     public function testProductFormKeepsInputAndRefusesDuplicateName(): void
     {
@@ -166,5 +251,16 @@ class BoutiqueControllerTest extends AuthTestCase
 
         $this->produits()->supprimer('31');
         $this->assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit WHERE id = 31'));
+    }
+
+    public function testOrderedProductIsNotDeleted(): void
+    {
+        $this->commandeDe($this->createUser('alice@example.com'));
+        $this->app->expects($this->never())->method('redirect');
+
+        $this->produits()->supprimer('1');
+
+        $this->assertSame(409, $this->response->status());
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM produit WHERE id = 1'));
     }
 }
