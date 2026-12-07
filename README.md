@@ -68,7 +68,8 @@ Cette commande crée le fichier `ecommerce.sqlite` s'il n'existe pas et applique
 ## 3. Lancer le projet
 
 ```bash
-composer start
+composer start  
+"ou" php -S localhost:8000 -t public
 ```
 
 Puis ouvrez **http://localhost:8000**.
