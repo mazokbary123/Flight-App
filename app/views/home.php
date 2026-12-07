@@ -20,4 +20,19 @@ require __DIR__ . '/layout/header.php';
         </p>
     </div>
 <?php endif; ?>
+
+<h2>Nouveautés</h2>
+<?php if ($nouveautes === []): ?>
+    <p class="card empty muted">Aucun produit disponible pour le moment.</p>
+<?php else: ?>
+    <div class="grid">
+        <?php foreach ($nouveautes as $produit): ?>
+            <div class="card">
+                <a href="<?= $e($url('produits/' . $produit->id)) ?>"><?= $e($produit->nom) ?></a>
+                <span class="muted"><?= $e($produit->categorie_nom) ?></span>
+                <span class="price"><?= $e($prix($produit->prix)) ?></span>
+            </div>
+        <?php endforeach; ?>
+    </div>
+<?php endif; ?>
 <?php require __DIR__ . '/layout/footer.php'; ?>

@@ -35,6 +35,40 @@ class Produit extends BaseModel
         return $this->filtrer($filtres)->count();
     }
 
+    public function nouveautes(int $nombre): array
+    {
+        return $this->avecCategorie()
+            ->gt('produit.stock', 0)
+            ->order('produit.cree_le DESC, produit.id DESC')
+            ->limit($nombre)
+            ->findAll();
+    }
+
+    /** Autres produits en stock de la même catégorie (affichés sur la fiche). */
+    public function similaires(int $nombre): array
+    {
+        return $this->newQuery()
+            ->eq('categorie_id', $this->categorie_id)
+            ->ne('id', $this->id)
+            ->gt('stock', 0)
+            ->orderByColumn('nom')
+            ->limit($nombre)
+            ->findAll();
+    }
+
+    // ===================== CRUD =====================
+
+    /** Charge le produit n° $id avec le nom de sa catégorie. Renvoie false s'il n'existe pas. */
+    public function trouver(int $id): bool
+    {
+        $this->select('produit.*', 'categorie.nom AS categorie_nom')
+            ->join('categorie', 'categorie.id = produit.categorie_id', 'INNER')
+            ->eq('produit.id', $id)
+            ->find();
+
+        return $this->isHydrated();
+    }
+
     // ===================== OUTILS =====================
 
     private function avecCategorie(): self

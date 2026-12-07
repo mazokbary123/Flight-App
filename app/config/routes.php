@@ -52,6 +52,7 @@ $router->group('', function (Router $router) use ($config) {
 
             // Produits
             $router->get('/produits', [ProduitController::class, 'catalogue']);
+            $router->get('/produits/@id:[0-9]+', [ProduitController::class, 'fiche']);
 
             // ---------- ADMINISTRATEURS seulement ----------
             $router->group('/admin', function (Router $router) {
@@ -62,6 +63,12 @@ $router->group('', function (Router $router) use ($config) {
                 $router->get('/utilisateurs', [UtilisateurController::class, 'liste']);
                 $router->post('/utilisateurs/@id:[0-9]+/role', [UtilisateurController::class, 'changerRole']);
             }, [AdminMiddleware::class]);
+
+            // ---------- API JSON (mêmes protections que les pages) ----------
+            $router->group('/api', function (Router $router) {
+                $router->get('/produits', [ProduitController::class, 'apiListe']);
+                $router->get('/produits/@id:[0-9]+', [ProduitController::class, 'apiFiche']);
+            });
         }, [AuthMiddleware::class]);
     }, [CsrfMiddleware::class]);
 }, [SecurityHeadersMiddleware::class]);

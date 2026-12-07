@@ -110,13 +110,13 @@ class ViewsTest extends TestCase
     {
         $client = $this->client();
         $this->view->set(['current_user' => $client]);
-        $home = $this->render('home', ['user' => $client]);
+        $home = $this->render('home', ['user' => $client, 'nouveautes' => (new Produit($this->db))->nouveautes(4)]);
         $this->assertStringContainsString('href="/produits"', $home);
         $this->assertStringNotContainsString('/admin/', $home);
 
         $admin = $this->admin();
         $this->view->set(['current_user' => $admin]);
-        $home = $this->render('home', ['user' => $admin]);
+        $home = $this->render('home', ['user' => $admin, 'nouveautes' => []]);
         $this->assertStringContainsString('href="/admin/utilisateurs"', $home);
 
         // Menu admin : pas de liens client (Catalogue, Panier, Mes commandes)
@@ -145,11 +145,27 @@ class ViewsTest extends TestCase
 
         $this->assertStringContainsString('<option value="1" selected>', $html);
         $this->assertStringContainsString('Page 2 sur 3', $html);
+        $this->assertMatchesRegularExpression('#href="/produits/\d+\?categorie=1&amp;tri=prix&amp;page=2"#', $html);
         $this->assertStringContainsString('href="/produits?categorie=1&amp;tri=prix&amp;page=1"', $html);
 
         $vide = ['q' => self::XSS, 'categorie' => '', 'dispo' => '', 'tri' => '', 'ordre' => ''];
         $html = $this->render('boutique/catalogue', ['produits' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => $vide, 'categories' => []]);
         $this->assertStringContainsString('Aucun produit ne correspond à votre recherche.', $html);
+    }
+
+    public function testProduitShowsBackLink(): void
+    {
+        $this->view->set(['current_user' => $this->client()]);
+        $produit = new Produit($this->db);
+        $produit->trouver(1);
+        $produit->description = self::XSS;
+        $html = $this->render('boutique/produit', [
+            'produit' => $produit, 'similaires' => $produit->similaires(4),
+            'retour' => ['q' => '', 'categorie' => '1', 'page' => '2'],
+        ]);
+
+        $this->assertStringContainsString('href="/produits?categorie=1&amp;page=2">← Retour au catalogue', $html);
+        $this->assertStringContainsString('Dans la même catégorie', $html);
     }
 
     public function testAdminPages(): void

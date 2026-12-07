@@ -45,7 +45,10 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Catalogu
     <div class="grid">
         <?php foreach ($produits as $produit): ?>
             <div class="card">
-                <strong><?= $e($produit->nom) ?></strong>
+                <!-- Le lien garde les filtres et la page : « Retour » ramènera ici -->
+                <a href="<?= $e($url('produits/' . $produit->id, $filtres + ['page' => $page])) ?>">
+                    <strong><?= $e($produit->nom) ?></strong>
+                </a>
                 <span class="muted"><?= $e($produit->categorie_nom) ?></span>
                 <span class="price"><?= $e($prix($produit->prix)) ?></span>
                 <?php if ($produit->stock > 0): ?>
