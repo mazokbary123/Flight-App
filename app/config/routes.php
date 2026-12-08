@@ -100,6 +100,12 @@ $router->group('', function (Router $router) use ($config) {
                 $router->post('/utilisateurs/@id:[0-9]+/role', [UtilisateurController::class, 'changerRole']);
             }, [AdminMiddleware::class]);
 
+            // --------- Gestionnaires seulement ----------
+            $router->group('/gestionnaire', function (Router $router) {
+                // Tableau de bord (besoin 8)
+                $router->get('/dashboard', [TableauBordController::class, 'indox']);
+            }, [AdminMiddleware::class]);
+
             // ---------- API JSON (mêmes protections que les pages) ----------
             $router->group('/api', function (Router $router) {
                 $router->get('/produits', [ProduitController::class, 'apiListe']);

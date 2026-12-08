@@ -50,6 +50,12 @@ class UtilisateurController extends BaseController
         }
 
         $role = $this->input('role');
+
+        $filtres = array_filter($this->queries(array_merge(self::FILTRES, ['page'])));
+        if($role === 'gestionnaire') {
+            $compte->changerRole($role);  
+            $this->app->redirect('/admin/utilisateurs?' . http_build_query($filtres));
+        }
         if ($compte->id === $admin->id) {
             // Un admin ne peut pas se retirer ses propres droits par erreur
             $this->afficherListe([$compte->id => 'Vous ne pouvez pas modifier votre propre rôle.'], 422);
@@ -64,7 +70,7 @@ class UtilisateurController extends BaseController
         $this->flash->succes('Rôle de ' . $compte->email . ' : ' . User::ROLES[$role] . '.');
 
         // Retour sur la même liste (mêmes filtres, même page)
-        $filtres = array_filter($this->queries(array_merge(self::FILTRES, ['page'])));
+       
         $this->app->redirect('/admin/utilisateurs?' . http_build_query($filtres));
     }
 

@@ -9,8 +9,8 @@ use App\Utils\Token;
 
 class User extends BaseModel
 {
-    // Les 2 rôles possibles (code enregistré en base => texte affiché)
-    public const ROLES = ['client' => 'Client', 'admin' => 'Administrateur'];
+    // Les 3 rôles possibles (code enregistré en base => texte affiché)
+    public const ROLES = ['client' => 'Client', 'admin' => 'Administrateur', 'gestionnaire' => 'Gestionnaire'];
 
     // Langues proposées dans les préférences (code enregistré en base => texte affiché)
     public const LANGUES = ['fr' => 'Français', 'mg' => 'Malagasy', 'en' => 'English'];
