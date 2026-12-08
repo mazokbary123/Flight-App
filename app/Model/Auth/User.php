@@ -98,6 +98,23 @@ class User extends BaseModel
         return $this->role === 'admin';
     }
 
+    public function isGestionnaire(): bool
+    {
+        return $this->role === 'gestionnaire';
+    }
+
+    // Seul le client a un panier et passe des commandes
+    public function isClient(): bool
+    {
+        return $this->role === 'client';
+    }
+
+    // L'admin et le gestionnaire voient les commandes de tous les clients
+    public function voitToutesLesCommandes(): bool
+    {
+        return $this->isAdmin() || $this->isGestionnaire();
+    }
+
     public function changerRole(string $role): void
     {
         $this->role = $role;

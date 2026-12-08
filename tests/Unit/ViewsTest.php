@@ -239,7 +239,7 @@ class ViewsTest extends TestCase
         $this->assertStringContainsString('data-once', $form);
 
         $commande = (new Commande($this->db))->passerCommande($user->id, 'Lot II A 12, Antananarivo');
-        $filtres = ['q' => '', 'statut' => '', 'tri' => '', 'ordre' => ''];
+        $filtres = ['q' => '', 'statut' => '', 'du' => '', 'au' => '', 'tri' => '', 'ordre' => ''];
         $liste = $this->render('boutique/commandes', [
             'commandes' => (new Commande($this->db))->lister($filtres, $user->id, 0, 10),
             'total' => 1, 'page' => 1, 'nombreDePages' => 1, 'filtres' => $filtres,
@@ -284,7 +284,7 @@ class ViewsTest extends TestCase
         $html = $this->render('admin/produit_form', ['produit' => $produit, 'categories' => $categories, 'erreurs' => [], 'valeurs' => ['nom' => 'x', 'categorie_id' => '1', 'prix' => '1', 'stock' => '1', 'description' => '']]);
         $this->assertStringContainsString('action="/admin/produits/1/supprimer"', $html);
 
-        $html = $this->render('admin/commandes', ['commandes' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => ['q' => '', 'statut' => 'annulee', 'tri' => '', 'ordre' => '']]);
+        $html = $this->render('admin/commandes', ['commandes' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => ['q' => '', 'statut' => 'annulee', 'du' => '2026-12-01', 'au' => '', 'tri' => '', 'ordre' => '']]);
         $this->assertStringContainsString('Aucune commande', $html);
 
         $html = $this->render('admin/corbeille', ['produits' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1]);
@@ -321,6 +321,7 @@ class ViewsTest extends TestCase
             'indicateurs' => [
                 'produits_actifs' => 30,
                 'produits_corbeille' => 2,
+                'commandes_jour' => 1,
                 'commandes' => 5,
                 'chiffre_affaires' => 150000,
                 'clients' => 10,
@@ -342,9 +343,16 @@ class ViewsTest extends TestCase
             ],
             'periode' => 30,
             'periodes' => [7, 30, 90, 0],
+            'du' => '2026-11-08',
         ]);
 
         $this->assertStringContainsString('Tableau de bord', $html);
+        $this->assertStringContainsString("Commandes aujourd'hui", $html);
+        $this->assertStringContainsString('<progress class="barre" max="50000" value="50000">', $html, 'graphique en barres');
+        $this->assertStringContainsString('href="/admin/commandes?du=2026-11-08"', $html, 'même période que la liste');
+        $this->assertStringContainsString('href="/commandes/1"', $html, 'lien vers le détail de la commande');
+        $this->assertStringContainsString('<button type="submit" class="button secondary">Afficher</button>', $html);
+        $this->assertStringNotContainsString('onchange=', $html, 'pas de JavaScript en ligne (bloqué par la CSP)');
         $this->assertStringContainsString('30', $html);
         $this->assertStringContainsString('150 000 Ar', $html);
         $this->assertStringContainsString('Alertes', $html);
@@ -355,16 +363,83 @@ class ViewsTest extends TestCase
         $this->assertStringContainsString('Corbeille (2)', $html);
 
         $emptyHtml = $this->render('admin/tableau_de_bord', [
-            'indicateurs' => ['produits_actifs' => 0, 'produits_corbeille' => 0, 'commandes' => 0, 'chiffre_affaires' => 0, 'clients' => 0],
+            'indicateurs' => ['produits_actifs' => 0, 'produits_corbeille' => 0, 'commandes_jour' => 0, 'commandes' => 0, 'chiffre_affaires' => 0, 'clients' => 0],
             'commandesParStatut' => [],
             'alertes' => ['stock_bas' => [], 'rupture' => 0, 'en_attente' => 0],
             'commandesRecentes' => [],
             'ventesParJour' => [],
             'periode' => 30,
             'periodes' => [7, 30, 90, 0],
+            'du' => '2026-11-08',
         ]);
         $this->assertStringContainsString('Tableau de bord', $emptyHtml);
+        $this->assertStringContainsString('Aucune vente sur cette période.', $emptyHtml);
         $this->assertStringNotContainsString('Alertes', $emptyHtml);
+    }
+
+    public function testGestionnaireSeesProductsAndOrdersWithoutCart(): void
+    {
+        $gestionnaire = $this->gestionnaire();
+        $this->view->set(['current_user' => $gestionnaire]);
+
+        $home = $this->render('home', ['user' => $gestionnaire, 'nouveautes' => []]);
+        $this->assertStringContainsString('href="/produits">Catalogue</a>', $home);
+        $this->assertStringContainsString('href="/commandes">Commandes</a>', $home);
+        $this->assertStringNotContainsString('>Panier</a>', $home);
+        $this->assertStringNotContainsString('/admin/', $home, 'pas de liens admin ni de tableau de bord');
+
+        $produit = new Produit($this->db);
+        $produit->trouver(1);
+        $fiche = $this->render('boutique/produit', [
+            'produit' => $produit, 'similaires' => [], 'dansPanier' => 0,
+            'erreurs' => [], 'quantite' => '1', 'retour' => [],
+        ]);
+        $this->assertStringNotContainsString('Ajouter au panier', $fiche);
+        $this->assertStringNotContainsString('/modifier', $fiche);
+
+        $liste = $this->render('boutique/commandes', [
+            'commandes' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1,
+            'filtres' => ['statut' => '', 'q' => '', 'du' => '', 'au' => '', 'tri' => '', 'ordre' => ''],
+        ]);
+        $this->assertStringContainsString('<h1>Toutes les commandes</h1>', $liste);
+    }
+
+    public function testSearchWaitsBeforeSending(): void
+    {
+        $this->view->set(['current_user' => $this->client()]);
+        $filtres = ['q' => '', 'categorie' => '', 'dispo' => '', 'tri' => '', 'ordre' => ''];
+        $html = $this->render('boutique/catalogue', ['produits' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => $filtres, 'categories' => []]);
+
+        $this->assertStringContainsString('data-recherche-auto', $html);
+        $this->assertStringContainsString('}, 600);', $html, 'délai de 600 ms après la dernière lettre');
+        $this->assertStringContainsString('>Rechercher</button>', $html, 'le bouton reste disponible');
+    }
+
+    public function testLogoAndPhoneLayoutAreOnEveryPage(): void
+    {
+        $html = $this->render('auth/login', ['error' => null, 'old' => ['email' => '']]);
+
+        $this->assertStringContainsString('<svg width="28" height="28"', $html, 'logo de la charte');
+        $this->assertStringContainsString('<meta name="viewport" content="width=device-width', $html);
+        $this->assertStringContainsString('@media (max-width: 640px)', $html, 'mise en page pour téléphone');
+    }
+
+    public function testForbiddenPageCanExplainWhy(): void
+    {
+        $html = $this->render('errors/403', ['message' => 'Le panier et les commandes sont réservés aux clients.']);
+
+        $this->assertStringContainsString('Le panier et les commandes sont réservés aux clients.', $html);
+    }
+
+    private function gestionnaire(): User
+    {
+        $gestionnaire = new User($this->db);
+        if (!$gestionnaire->findByEmail('gestionnaire@example.com')) {
+            $gestionnaire->register('gestionnaire@example.com', 'secret-123');
+            $gestionnaire->changerRole('gestionnaire');
+        }
+
+        return $gestionnaire;
     }
 
     private function client(): User

@@ -10,6 +10,7 @@ use App\Controller\Boutique\ProduitController;
 use App\Controller\Boutique\TableauBordController;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
+use App\Middleware\ClientMiddleware;
 use App\Model\Auth\User;
 use App\Model\Boutique\Commande;
 use App\Model\Boutique\PanierLigne;
@@ -148,6 +149,91 @@ class BoutiqueControllerTest extends AuthTestCase
         (new UtilisateurController($this->app, $this->db, $this->auth, $this->flash))->changerRole((string) $client->id);
 
         $this->assertSame('admin', $this->db->fetchField('SELECT role FROM user WHERE id = ?', [$client->id]));
+    }
+
+    // ===================== Rôle gestionnaire =====================
+
+    private function connecterGestionnaire(): User
+    {
+        $gestionnaire = $this->connecter('gestionnaire@example.com');
+        $gestionnaire->changerRole('gestionnaire');
+
+        return $gestionnaire;
+    }
+
+    public function testGestionnaireGets403OnAdminPages(): void
+    {
+        $this->connecterGestionnaire();
+        $this->app->expects($this->once())->method('render')->with('errors/403');
+        $this->app->expects($this->once())->method('halt')->with(403);
+
+        (new AdminMiddleware($this->app, $this->auth))->before([]);
+    }
+
+    public function testOnlyClientsCanUseTheCart(): void
+    {
+        $this->connecter('client@example.com');
+        $this->app->expects($this->never())->method('halt');
+        (new ClientMiddleware($this->app, $this->auth))->before([]);
+    }
+
+    public function testGestionnaireAndAdminCannotUseTheCart(): void
+    {
+        $this->app->expects($this->exactly(2))->method('halt')->with(403);
+
+        $this->connecterGestionnaire();
+        (new ClientMiddleware($this->app, $this->auth))->before([]);
+
+        $this->connecter('admin@gmail.com');
+        (new ClientMiddleware($this->app, $this->auth))->before([]);
+    }
+
+    public function testGestionnaireSeesAllOrdersReadOnly(): void
+    {
+        $alice = $this->createUser('alice@example.com');
+        $id = $this->commandeDe($alice);
+        $this->connecterGestionnaire();
+
+        $this->app->expects($this->exactly(2))->method('render')->withConsecutive(
+            ['boutique/commandes', $this->callback(static function (array $data) use ($id): bool {
+                return count($data['commandes']) === 1 && (int) $data['commandes'][0]->id === $id;
+            })],
+            ['boutique/commande', $this->callback(static function (array $data): bool {
+                return $data['peutAnnuler'] === false && $data['statutsSuivants'] === [];
+            })]
+        );
+
+        $this->commandes()->mesCommandes();
+        $this->commandes()->detail((string) $id);
+        $this->assertSame(200, $this->response->status());
+    }
+
+    public function testGestionnaireCannotChangeAnOrderStatus(): void
+    {
+        $alice = $this->createUser('alice@example.com');
+        $id = $this->commandeDe($alice);
+        $this->connecterGestionnaire();
+
+        // Le changement de statut est sous /admin : AdminMiddleware le refuse
+        $this->app->expects($this->once())->method('halt')->with(403);
+        (new AdminMiddleware($this->app, $this->auth))->before([]);
+
+        $this->assertSame('en_attente', $this->db->fetchField('SELECT statut FROM commande WHERE id = ?', [$id]));
+    }
+
+    public function testAdminCanMakeSomeoneGestionnaireButNotHimself(): void
+    {
+        $admin = $this->connecter('admin@gmail.com');
+        $client = $this->createUser('client@example.com');
+        $controller = new UtilisateurController($this->app, $this->db, $this->auth, $this->flash);
+
+        $this->post(['role' => 'gestionnaire']);
+        $controller->changerRole((string) $client->id);
+        $this->assertSame('gestionnaire', $this->db->fetchField('SELECT role FROM user WHERE id = ?', [$client->id]));
+
+        $controller->changerRole((string) $admin->id);
+        $this->assertSame(422, $this->response->status(), 'pas de changement de son propre rôle');
+        $this->assertSame('admin', $this->db->fetchField('SELECT role FROM user WHERE id = ?', [$admin->id]));
     }
 
     public function testOtherClientsOrderIs404OnPageAndApi(): void
@@ -320,6 +406,7 @@ class BoutiqueControllerTest extends AuthTestCase
     public function testTableauDeBordRendersWithData(): void
     {
         $this->connecter('admin@gmail.com');
+        $this->createUser('client@example.com');
         $this->app->expects($this->once())->method('render')->with(
             'admin/tableau_de_bord',
             $this->callback(static function (array $data): bool {
@@ -331,6 +418,49 @@ class BoutiqueControllerTest extends AuthTestCase
         );
 
         (new TableauBordController($this->app, $this->db))->index();
+    }
+
+    public function testDashboardTotalIsTheSameAsTheOrderList(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $alice = $this->createUser('alice@example.com');
+        $this->commandeDe($alice);
+        $this->commandeDe($alice);
+        // Une vieille commande, hors des 7 derniers jours
+        $ancienne = $this->commandeDe($alice);
+        $this->db->runQuery("UPDATE commande SET cree_le = datetime('now', '-20 days') WHERE id = ?", [$ancienne]);
+
+        $donnees = [];
+        $this->request->query = new Collection(['periode' => '7']);
+        $this->app->method('render')->willReturnCallback(static function (string $vue, array $data) use (&$donnees): void {
+            $donnees = $data;
+        });
+        (new TableauBordController($this->app, $this->db))->index();
+
+        $this->assertSame(2, $donnees['indicateurs']['commandes']);
+        $this->assertSame(2, $donnees['indicateurs']['commandes_jour'], 'la 3e commande a 20 jours');
+        $filtres = ['q' => '', 'statut' => '', 'du' => $donnees['du'], 'au' => ''];
+        $this->assertSame($donnees['indicateurs']['commandes'], (new Commande($this->db))->compter($filtres, null), 'même total que la liste');
+    }
+
+    public function testOrderListDateFilter(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $alice = $this->createUser('alice@example.com');
+        $this->commandeDe($alice);
+        $aujourdhui = (string) $this->db->fetchField("SELECT DATE('now')");
+        $demain = (string) $this->db->fetchField("SELECT DATE('now', '+1 day')");
+
+        $totaux = [];
+        $this->app->method('render')->willReturnCallback(static function (string $vue, array $data) use (&$totaux): void {
+            $totaux[] = $data['total'];
+        });
+        foreach ([['du' => $aujourdhui], ['du' => $demain], ['au' => $aujourdhui], ['du' => '2026-13-45']] as $query) {
+            $this->request->query = new Collection($query);
+            $this->commandes()->adminListe();
+        }
+
+        $this->assertSame([1, 0, 1, 1], $totaux, 'une date invalide est ignorée');
     }
 
     public function testTableauDeBordWithPeriodFilter(): void

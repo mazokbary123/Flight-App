@@ -21,6 +21,7 @@ use App\Controller\Boutique\TableauBordController;
 use App\Controller\HomeController;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
+use App\Middleware\ClientMiddleware;
 use App\Middleware\CsrfMiddleware;
 use App\Middleware\GuestMiddleware;
 use App\Middleware\SecurityHeadersMiddleware;
@@ -47,7 +48,7 @@ $router->group('', function (Router $router) use ($config) {
             $router->post('/forgot-password', [PasswordResetController::class, 'reset']);
         }, [GuestMiddleware::class]);
 
-        // ---------- Utilisateurs CONNECTÉS (client ou admin) ----------
+        // ---------- Utilisateurs CONNECTÉS (client, gestionnaire ou admin) ----------
         $router->group('', function (Router $router) {
             $router->get('/', [AccueilController::class, 'index']);
             $router->get('/account', [AccountController::class, 'index']);
@@ -59,19 +60,25 @@ $router->group('', function (Router $router) use ($config) {
             // Produits
             $router->get('/produits', [ProduitController::class, 'catalogue']);
             $router->get('/produits/@id:[0-9]+', [ProduitController::class, 'fiche']);
-            $router->post('/produits/@id:[0-9]+/panier', [ProduitController::class, 'ajouterAuPanier']);
 
-            // Panier
-            $router->get('/panier', [PanierController::class, 'afficher']);
-            $router->post('/panier/@id:[0-9]+', [PanierController::class, 'modifierQuantite']);
-            $router->post('/panier/@id:[0-9]+/retirer', [PanierController::class, 'retirer']);
-
-            // Commandes
-            $router->get('/commande', [CommandeController::class, 'formulaire']);
-            $router->post('/commande', [CommandeController::class, 'valider']);
+            // Commandes : le client voit les siennes, le gestionnaire et l'admin voient toutes les commandes
             $router->get('/commandes', [CommandeController::class, 'mesCommandes']);
             $router->get('/commandes/@id:[0-9]+', [CommandeController::class, 'detail']);
-            $router->post('/commandes/@id:[0-9]+/annuler', [CommandeController::class, 'annuler']);
+
+            // ---------- CLIENTS seulement : panier et achat ----------
+            $router->group('', function (Router $router) {
+                $router->post('/produits/@id:[0-9]+/panier', [ProduitController::class, 'ajouterAuPanier']);
+
+                // Panier
+                $router->get('/panier', [PanierController::class, 'afficher']);
+                $router->post('/panier/@id:[0-9]+', [PanierController::class, 'modifierQuantite']);
+                $router->post('/panier/@id:[0-9]+/retirer', [PanierController::class, 'retirer']);
+
+                // Passer et annuler une commande
+                $router->get('/commande', [CommandeController::class, 'formulaire']);
+                $router->post('/commande', [CommandeController::class, 'valider']);
+                $router->post('/commandes/@id:[0-9]+/annuler', [CommandeController::class, 'annuler']);
+            }, [ClientMiddleware::class]);
 
             // ---------- ADMINISTRATEURS seulement ----------
             $router->group('/admin', function (Router $router) {
@@ -98,12 +105,6 @@ $router->group('', function (Router $router) use ($config) {
                 // Autorisations (rôles)
                 $router->get('/utilisateurs', [UtilisateurController::class, 'liste']);
                 $router->post('/utilisateurs/@id:[0-9]+/role', [UtilisateurController::class, 'changerRole']);
-            }, [AdminMiddleware::class]);
-
-            // --------- Gestionnaires seulement ----------
-            $router->group('/gestionnaire', function (Router $router) {
-                // Tableau de bord (besoin 8)
-                $router->get('/dashboard', [TableauBordController::class, 'indox']);
             }, [AdminMiddleware::class]);
 
             // ---------- API JSON (mêmes protections que les pages) ----------

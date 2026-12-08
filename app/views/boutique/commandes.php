@@ -2,11 +2,12 @@
 // Mes commandes. Variables : $commandes, $total, $page, $nombreDePages, $filtres
 use App\Model\Boutique\Commande;
 
-$title = 'Mes commandes';
+// Le gestionnaire voit toutes les commandes (lecture seule)
+$title = $current_user->isClient() ? 'Mes commandes' : 'Toutes les commandes';
 require __DIR__ . '/../layout/header.php';
-$this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Mes commandes' => null]]);
+$this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), $title => null]]);
 ?>
-<h1>Mes commandes</h1>
+<h1><?= $e($title) ?></h1>
 
 <form class="filters" method="get" action="<?= $e($url('commandes')) ?>">
     <select name="statut">
@@ -15,6 +16,8 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Mes comm
             <option value="<?= $e($code) ?>" <?= $filtres['statut'] === $code ? 'selected' : '' ?>><?= $e($texte) ?></option>
         <?php endforeach; ?>
     </select>
+    <label>Du <input type="date" name="du" value="<?= $e($filtres['du']) ?>"></label>
+    <label>Au <input type="date" name="au" value="<?= $e($filtres['au']) ?>"></label>
     <button type="submit" class="button secondary">Filtrer</button>
     <a href="<?= $e($url('commandes')) ?>">Effacer</a>
 </form>
@@ -28,6 +31,9 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Mes comm
     <table>
         <tr>
             <th>N°</th>
+            <?php if (!$current_user->isClient()): ?>
+                <th>Client</th>
+            <?php endif; ?>
             <th><?php $this->render('layout/lien_tri', ['chemin' => 'commandes', 'filtres' => $filtres, 'colonne' => 'date', 'titre' => 'Date']); ?></th>
             <th class="right"><?php $this->render('layout/lien_tri', ['chemin' => 'commandes', 'filtres' => $filtres, 'colonne' => 'total', 'titre' => 'Total']); ?></th>
             <th><?php $this->render('layout/lien_tri', ['chemin' => 'commandes', 'filtres' => $filtres, 'colonne' => 'statut', 'titre' => 'Statut']); ?></th>
@@ -35,9 +41,12 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Mes comm
         <?php foreach ($commandes as $commande): ?>
             <tr>
                 <td><a href="<?= $e($url('commandes/' . $commande->id)) ?>">#<?= $e($commande->id) ?></a></td>
+                <?php if (!$current_user->isClient()): ?>
+                    <td><?= $e($commande->client_email) ?></td>
+                <?php endif; ?>
                 <td><?= $e($date($commande->cree_le)) ?></td>
                 <td class="right"><?= $e($prix($commande->total)) ?></td>
-                <td><span class="badge"><?= $e(Commande::STATUTS[$commande->statut]) ?></span></td>
+                <td><span class="badge statut-<?= $e($commande->statut) ?>"><?= $e(Commande::STATUTS[$commande->statut]) ?></span></td>
             </tr>
         <?php endforeach; ?>
     </table>

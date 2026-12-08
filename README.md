@@ -121,7 +121,9 @@ Le code est rangé **par module** : tout ce qui concerne l'authentification est 
 ```
 Flight-App/
 ├── .env                      configuration locale (non versionnée)
-├── base.sql                  schéma complet de la base (référence)
+├── schema.sql                structure de la base (tables, index), sans données
+├── seed.sql                  données de test (comptes, catégories, produits, commandes)
+├── base.sql                  ancien fichier unique (schéma + données)
 ├── migrations/               fichiers SQL appliqués par « php runway migrate »
 ├── public/index.php          point d'entrée du site
 ├── app/
@@ -155,12 +157,19 @@ Il n'y a **pas de table de session** : l'utilisateur connecté est porté par un
 
 | Table | Rôle |
 |-------|------|
-| `user.role` | `client` (par défaut) ou `admin` |
+| `user.role` | `client` (par défaut), `gestionnaire` ou `admin` |
 | `categorie`, `produit` | catalogue (prix en Ariary, nombres entiers) |
 | `panier_ligne` | panier de chaque utilisateur |
 | `commande`, `commande_ligne`, `commande_historique` | commandes, produits commandés, changements de statut |
 
-`php runway migrate` crée ces tables avec des données de test : 4 catégories, 30 produits et le compte administrateur **admin@gmail.com / admin1234**. Le fichier [base.sql](base.sql) contient le schéma complet pour une base vide.
+`php runway migrate` crée ces tables avec des données de test : 4 catégories, 30 produits et le compte administrateur **admin@gmail.com / admin1234**. Pour recréer une base à partir de zéro, sans les migrations :
+
+```bash
+sqlite3 ecommerce.sqlite < schema.sql
+sqlite3 ecommerce.sqlite < seed.sql
+```
+
+`seed.sql` ajoute aussi 3 commandes de test (pour le tableau de bord) et deux comptes : **gestionnaire@gmail.com / gestion1234** et **client@gmail.com / client1234**. Le schéma dessiné des tables est dans [docs/modele-donnees.md](docs/modele-donnees.md).
 
 **Guide pour débutant** (où trouver quoi, le rôle étape par étape, les pièges évités) : [docs/boutique.md](docs/boutique.md).
 
@@ -232,6 +241,9 @@ Le fichier de base (`ecommerce.sqlite`) **n'est pas partagé** par git : chacun 
 ## Pour aller plus loin
 
 - **Fonctionnement détaillé de l'authentification**, avec de vraies données : [docs/authentification.md](docs/authentification.md)
+- **Schéma des tables** : [docs/modele-donnees.md](docs/modele-donnees.md)
+- **Charte graphique** : [docs/charte.md](docs/charte.md)
+- **Note de recherche** (pistes et sources) : [docs/note-recherche.md](docs/note-recherche.md)
 - Documentation du skeleton Flight utilisé comme base (en anglais) : [docs/flight-skeleton.md](docs/flight-skeleton.md)
 - Documentation officielle de Flight : https://docs.flightphp.com
 

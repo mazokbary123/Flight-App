@@ -8,7 +8,7 @@ if ($estAdmin) {
     $titreListe = 'Toutes les commandes';
 } else {
     $lienListe = $url('commandes');
-    $titreListe = 'Mes commandes';
+    $titreListe = $current_user->isClient() ? 'Mes commandes' : 'Toutes les commandes';
 }
 require __DIR__ . '/../layout/header.php';
 $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), $titreListe => $lienListe, $title => null]]);
@@ -20,7 +20,7 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), $titreLis
         <p class="alert-error" role="alert"><strong>Erreur :</strong> <?= $e($erreur) ?></p>
     <?php endif; ?>
 
-    <p>Statut : <span class="badge"><?= $e(Commande::STATUTS[$commande->statut]) ?></span></p>
+    <p>Statut : <span class="badge statut-<?= $e($commande->statut) ?>"><?= $e(Commande::STATUTS[$commande->statut]) ?></span></p>
     <p>Passée le <?= $e($date($commande->cree_le)) ?> par <?= $e($commande->client_email) ?></p>
     <p>Livraison : <?= $e($commande->adresse) ?></p>
 

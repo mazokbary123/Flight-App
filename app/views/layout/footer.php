@@ -27,6 +27,25 @@
             });
         });
 
+        // Recherche avec délai (data-recherche-auto) : on attend 600 ms sans frappe avant de chercher,
+        // et seulement à partir de 2 lettres (ou champ vidé). Pas une requête à chaque lettre.
+        document.querySelectorAll('form[data-recherche-auto]').forEach(function (form) {
+            var champ = form.querySelector('input[type="search"]');
+            var minuteur = null;
+            if (!champ) {
+                return;
+            }
+            champ.addEventListener('input', function () {
+                clearTimeout(minuteur);
+                minuteur = setTimeout(function () {
+                    var texte = champ.value.trim();
+                    if (texte.length === 0 || texte.length >= 2) {
+                        form.requestSubmit();
+                    }
+                }, 600);
+            });
+        });
+
         // Formulaire avec data-confirm : on demande confirmation avant d'envoyer (ex. supprimer)
         document.querySelectorAll('form[data-confirm]').forEach(function (form) {
             form.addEventListener('submit', function (evenement) {

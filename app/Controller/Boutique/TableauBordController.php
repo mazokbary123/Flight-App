@@ -22,14 +22,17 @@ class TableauBordController extends BaseController
 
     public function index(): void
     {
-        $periode = (int) $this->query('periode');
-        if (!in_array($periode, self::PERIODES, true)) {
+        // Sans choix, 30 jours (0 veut dire « tout »)
+        $choix = $this->query('periode');
+        $periode = (int) $choix;
+        if ($choix === '' || !in_array($periode, self::PERIODES, true)) {
             $periode = 30;
         }
 
-        $filtreDateSql = $periode > 0
-            ? "AND commande.cree_le >= datetime('now', '-" . $periode . " days')"
-            : '';
+        // Premier jour de la période (ex. 2026-11-08 pour 30 jours). La liste des commandes
+        // reçoit la même date (?du=...) : le tableau de bord et la liste comptent donc pareil.
+        $du = $periode > 0 ? (string) $this->db->fetchField("SELECT DATE('now', '-" . $periode . " days')") : '';
+        $filtreDateSql = $du !== '' ? "AND commande.cree_le >= '" . $du . "'" : '';
 
         $indicateurs = [
             'produits_actifs' => (int) $this->db->fetchField(
@@ -37,6 +40,9 @@ class TableauBordController extends BaseController
             ),
             'produits_corbeille' => (int) $this->db->fetchField(
                 'SELECT COUNT(*) FROM produit WHERE supprime_le IS NOT NULL'
+            ),
+            'commandes_jour' => (int) $this->db->fetchField(
+                "SELECT COUNT(*) FROM commande WHERE cree_le >= DATE('now')"
             ),
             'commandes' => (int) $this->db->fetchField(
                 "SELECT COUNT(*) FROM commande WHERE 1=1 $filtreDateSql"
@@ -78,7 +84,7 @@ class TableauBordController extends BaseController
             $ventesParJour = $this->db->fetchAll(
                 "SELECT DATE(cree_le) AS jour, COUNT(*) AS nombre, COALESCE(SUM(total), 0) AS total
                  FROM commande
-                 WHERE statut != 'annulee' AND cree_le >= datetime('now', '-" . $periode . " days')
+                 WHERE statut != 'annulee' AND cree_le >= '" . $du . "'
                  GROUP BY DATE(cree_le)
                  ORDER BY jour ASC"
             );
@@ -92,82 +98,7 @@ class TableauBordController extends BaseController
             'ventesParJour' => $ventesParJour,
             'periode' => $periode,
             'periodes' => self::PERIODES,
+            'du' => $du,
         ]);
     }
-
-      public function indox() : void
-        {
-             $periode = (int) $this->query('periode');
-        if (!in_array($periode, self::PERIODES, true)) {
-            $periode = 30;
-        }
-
-        $filtreDateSql = $periode > 0
-            ? "AND commande.cree_le >= datetime('now', '-" . $periode . " days')"
-            : '';
-
-        $indicateurs = [
-            'produits_actifs' => (int) $this->db->fetchField(
-                'SELECT COUNT(*) FROM produit WHERE supprime_le IS NULL'
-            ),
-            'produits_corbeille' => (int) $this->db->fetchField(
-                'SELECT COUNT(*) FROM produit WHERE supprime_le IS NOT NULL'
-            ),
-            'commandes' => (int) $this->db->fetchField(
-                "SELECT COUNT(*) FROM commande WHERE 1=1 $filtreDateSql"
-            ),
-            'chiffre_affaires' => (int) $this->db->fetchField(
-                "SELECT COALESCE(SUM(total), 0) FROM commande WHERE statut != 'annulee' $filtreDateSql"
-            ),
-            'clients' => (int) $this->db->fetchField(
-                "SELECT COUNT(*) FROM user WHERE role = 'client'"
-            ),
-        ];
-
-        $commandesParStatut = $this->db->fetchAll(
-            "SELECT statut, COUNT(*) AS nombre FROM commande WHERE 1=1 $filtreDateSql GROUP BY statut ORDER BY statut"
-        );
-
-        $alertes = [
-            'stock_bas' => $this->db->fetchAll(
-                'SELECT id, nom, stock FROM produit WHERE supprime_le IS NULL AND stock > 0 AND stock <= 5 ORDER BY stock ASC, nom ASC LIMIT 10'
-            ),
-            'rupture' => (int) $this->db->fetchField(
-                'SELECT COUNT(*) FROM produit WHERE supprime_le IS NULL AND stock = 0'
-            ),
-            'en_attente' => (int) $this->db->fetchField(
-                "SELECT COUNT(*) FROM commande WHERE statut = 'en_attente'"
-            ),
-        ];
-
-        $commandesRecentes = $this->db->fetchAll(
-            "SELECT commande.id, commande.statut, commande.total, commande.cree_le, user.email AS client_email
-             FROM commande
-             INNER JOIN user ON user.id = commande.user_id
-             ORDER BY commande.cree_le DESC, commande.id DESC
-             LIMIT 5"
-        );
-
-        $ventesParJour = [];
-        if ($periode > 0) {
-            $ventesParJour = $this->db->fetchAll(
-                "SELECT DATE(cree_le) AS jour, COUNT(*) AS nombre, COALESCE(SUM(total), 0) AS total
-                 FROM commande
-                 WHERE statut != 'annulee' AND cree_le >= datetime('now', '-" . $periode . " days')
-                 GROUP BY DATE(cree_le)
-                 ORDER BY jour ASC"
-            );
-        }
-            $this->app->render('gestionnaire/dashboard', [
-                'indicateurs' => $indicateurs,
-                'commandesParStatut' => $commandesParStatut,
-                'alertes' => $alertes,
-                'commandesRecentes' => $commandesRecentes,
-                'ventesParJour' => $ventesParJour,
-                'periode' => $periode,
-                'periodes' => self::PERIODES,
-            ]);
-        }
-    }
-
-
+}

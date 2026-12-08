@@ -8,8 +8,12 @@ require __DIR__ . '/layout/header.php';
         (<?= $e(\App\Model\Auth\User::ROLES[$user->role] ?? $user->role) ?>).</p>
     <p>
         <a class="button" href="<?= $e($url('produits')) ?>">Voir le catalogue</a>
-        <a class="button secondary" href="<?= $e($url('panier')) ?>">Mon panier</a>
-        <a class="button secondary" href="<?= $e($url('commandes')) ?>">Mes commandes</a>
+        <?php if ($user->isClient()): ?>
+            <a class="button secondary" href="<?= $e($url('panier')) ?>">Mon panier</a>
+            <a class="button secondary" href="<?= $e($url('commandes')) ?>">Mes commandes</a>
+        <?php elseif ($user->isGestionnaire()): ?>
+            <a class="button secondary" href="<?= $e($url('commandes')) ?>">Toutes les commandes</a>
+        <?php endif; ?>
     </p>
 </div>
 

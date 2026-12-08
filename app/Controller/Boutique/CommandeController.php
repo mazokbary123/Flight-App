@@ -21,7 +21,7 @@ class CommandeController extends BaseController
     private const PAR_PAGE = 10;
 
     // Filtres de la liste : /commandes?statut=livree&q=client@...&tri=total&ordre=asc
-    private const FILTRES = ['q', 'statut', 'tri', 'ordre'];
+    private const FILTRES = ['q', 'statut', 'du', 'au', 'tri', 'ordre'];
 
     private SimplePdo $db;
     private Auth $auth;
@@ -85,12 +85,12 @@ class CommandeController extends BaseController
         $this->app->redirect('/commandes/' . $commande->id);
     }
 
-    /** GET /commandes : les commandes de l'utilisateur connecté */
+    /** GET /commandes : ses commandes (client) ou toutes les commandes, en lecture seule (gestionnaire) */
     public function mesCommandes(): void
     {
         $user = $this->auth->user();
         if ($user !== null) {
-            $this->afficherListe('boutique/commandes', $user->id);
+            $this->afficherListe('boutique/commandes', $user->voitToutesLesCommandes() ? null : $user->id);
         }
     }
 
@@ -162,7 +162,7 @@ class CommandeController extends BaseController
     {
         $user = $this->auth->user();
         if ($user !== null) {
-            $this->apiListe($user->id);
+            $this->apiListe($user->voitToutesLesCommandes() ? null : $user->id);
         }
     }
 
@@ -198,7 +198,7 @@ class CommandeController extends BaseController
     /** $userId : seulement ses commandes (client) ou null pour toutes (admin). */
     private function afficherListe(string $vue, ?int $userId): void
     {
-        $filtres = $this->queries(self::FILTRES);
+        $filtres = $this->filtres();
 
         $commandeModel = new Commande($this->db);
         $total = $commandeModel->compter($filtres, $userId);
@@ -214,6 +214,22 @@ class CommandeController extends BaseController
         ]);
     }
 
+    /** Filtres de l'adresse ; une date mal écrite (« 2026-13-45 », « abc ») est ignorée. */
+    private function filtres(): array
+    {
+        $filtres = $this->queries(self::FILTRES);
+        foreach (['du', 'au'] as $cle) {
+            $morceaux = explode('-', $filtres[$cle]);
+            $valide = preg_match('/^\d{4}-\d{2}-\d{2}$/', $filtres[$cle]) === 1
+                && checkdate((int) $morceaux[1], (int) $morceaux[2], (int) $morceaux[0]);
+            if (!$valide) {
+                $filtres[$cle] = '';
+            }
+        }
+
+        return $filtres;
+    }
+
     private function afficherDetail(Commande $commande, User $lecteur, string $erreur, int $status): void
     {
         $this->renderWithStatus('boutique/commande', [
@@ -222,7 +238,7 @@ class CommandeController extends BaseController
             'historique' => $commande->historique(),
             'estAdmin' => $lecteur->isAdmin(),
             // Boutons affichés selon les droits (le serveur re-vérifie à chaque action)
-            'peutAnnuler' => $commande->peutEtreAnnuleePar($lecteur) && !$lecteur->isAdmin(),
+            'peutAnnuler' => $commande->peutEtreAnnuleePar($lecteur) && $lecteur->isClient(),
             'statutsSuivants' => $lecteur->isAdmin() ? $commande->statutsSuivants() : [],
             'erreur' => $erreur,
         ], $status);
@@ -242,7 +258,7 @@ class CommandeController extends BaseController
 
     private function apiListe(?int $userId): void
     {
-        $filtres = $this->queries(self::FILTRES);
+        $filtres = $this->filtres();
         $commandeModel = new Commande($this->db);
         $total = $commandeModel->compter($filtres, $userId);
         $nombreDePages = $this->nombreDePages($total, self::PAR_PAGE);

@@ -80,11 +80,73 @@
         .pagination { display: flex; gap: 0.75rem; align-items: center; justify-content: center; margin-top: 1rem; }
         .empty { padding: 2rem; text-align: center; }
         code { background: #f3f4f6; padding: 0.1rem 0.35rem; border-radius: 4px; }
+        td.right { white-space: nowrap; }
+
+        /* Finitions : survol, focus clavier, ombres légères */
+        header nav a { text-decoration: none; font-weight: 500; }
+        header nav a:hover { text-decoration: underline; }
+        .card { box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); }
+        .grid .card { transition: border-color 0.15s, box-shadow 0.15s; }
+        .grid .card:hover { border-color: #bfdbfe; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08); }
+        .button:hover { background: #1d4ed8; }
+        .button.secondary:hover { background: #f3f4f6; }
+        .button.danger:hover { background: #b91c1c; }
+        a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        th { background: #f9fafb; font-size: 0.9rem; }
+        tr:hover td { background: #fafafa; }
+
+        /* Statut d'une commande : une couleur par étape, toujours avec le texte */
+        .badge.statut-en_attente { background: #fef3c7; }
+        .badge.statut-expediee { background: #dbeafe; }
+        .badge.statut-livree { background: #dcfce7; }
+        .badge.statut-annulee { background: #fee2e2; }
+
+        /* Barres des graphiques (élément <progress>, sans JavaScript) */
+        progress.barre { width: 100%; height: 0.9rem; border: 0; border-radius: 999px; background: #eef2ff; overflow: hidden; }
+        progress.barre::-webkit-progress-bar { background: #eef2ff; border-radius: 999px; }
+        progress.barre::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+        progress.barre::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+
+        /* Menu toujours visible en haut (sauf sur téléphone, où il prend trop de place) */
+        @media (min-width: 641px) {
+            header { position: sticky; top: 0; z-index: 10; }
+        }
+
+        /* Logo */
+        header .brand { display: inline-flex; align-items: center; gap: 0.5rem; }
+        header .brand svg { flex: none; }
+
+        /* Téléphone (écran étroit) */
+        @media (max-width: 640px) {
+            header { padding: 0.75rem 1rem; }
+            header nav { width: 100%; }
+            main { margin-top: 1rem; padding: 0 0.75rem; }
+            .card { padding: 1rem; }
+            h1 { font-size: 1.3rem; }
+            /* Un filtre par ligne, sur toute la largeur */
+            .filters > * { flex: 1 1 100%; min-width: 0; }
+            input, select, textarea { max-width: 100%; }
+            /* Deux petites cartes de produit par ligne */
+            .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+            /* Un grand tableau défile sur le côté au lieu de dépasser de l'écran */
+            table { display: block; overflow-x: auto; }
+            /* Boutons plus faciles à toucher avec le doigt */
+            .button { padding: 0.65rem 1rem; }
+        }
     </style>
 </head>
 <body>
     <header>
-        <a class="brand" href="<?= $e($base_url) ?>">Flight-App · Boutique</a>
+        <a class="brand" href="<?= $e($base_url) ?>">
+            <!-- Logo : un sac de courses bleu (couleur principale de la charte) -->
+            <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="7" width="18" height="15" rx="3" fill="#2563eb"/>
+                <path d="M8 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="9" cy="12" r="1.2" fill="#fff"/>
+                <circle cx="15" cy="12" r="1.2" fill="#fff"/>
+            </svg>
+            <span>Flight-App · Boutique</span>
+        </a>
         <nav>
             <?php if ($current_user !== null): ?>
                 <?php if ($current_user->isAdmin()): ?>
@@ -94,6 +156,11 @@
                     <a href="<?= $e($url('admin/corbeille')) ?>">Corbeille</a>
                     <a href="<?= $e($url('admin/commandes')) ?>">Commandes</a>
                     <a href="<?= $e($url('admin/utilisateurs')) ?>">Autorisations</a>
+                <?php elseif ($current_user->isGestionnaire()): ?>
+                    <!-- Menu gestionnaire : consultation seulement -->
+                    <a href="<?= $e($url('')) ?>">Accueil</a>
+                    <a href="<?= $e($url('produits')) ?>">Catalogue</a>
+                    <a href="<?= $e($url('commandes')) ?>">Commandes</a>
                 <?php else: ?>
                     <!-- Menu client -->
                     <a href="<?= $e($url('')) ?>">Accueil</a>

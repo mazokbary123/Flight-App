@@ -23,11 +23,11 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Catalogu
         <p><span class="badge out">Rupture de stock</span></p>
     <?php endif; ?>
 
-    <?php if ($dansPanier > 0): ?>
+    <?php if ($current_user->isClient() && $dansPanier > 0): ?>
         <p class="muted">Déjà <?= $e($dansPanier) ?> dans <a href="<?= $e($url('panier')) ?>">votre panier</a>.</p>
     <?php endif; ?>
 
-    <?php if ($produit->stock > 0): ?>
+    <?php if ($current_user->isClient() && $produit->stock > 0): ?>
         <form class="inline" method="post" action="<?= $e($url('produits/' . $produit->id . '/panier', $retour)) ?>" data-once>
             <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
             <label for="quantite">Quantité</label>

@@ -6,8 +6,8 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Catalogu
 ?>
 <h1>Catalogue</h1>
 
-<!-- Recherche : envoyée seulement au clic sur « Rechercher » (pas à chaque lettre tapée) -->
-<form class="filters card" method="get" action="<?= $e($url('produits')) ?>">
+<!-- Recherche : envoyée au clic sur « Rechercher », ou toute seule 600 ms après la dernière lettre tapée -->
+<form class="filters card" method="get" action="<?= $e($url('produits')) ?>" data-recherche-auto>
     <input type="search" name="q" value="<?= $e($filtres['q']) ?>" placeholder="Rechercher un produit…">
 
     <select name="categorie">

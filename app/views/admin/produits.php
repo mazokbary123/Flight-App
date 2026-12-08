@@ -12,7 +12,7 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Administ
     </div>
 </div>
 
-<form class="filters" method="get" action="<?= $e($url('admin/produits')) ?>">
+<form class="filters" method="get" action="<?= $e($url('admin/produits')) ?>" data-recherche-auto>
     <input type="search" name="q" value="<?= $e($filtres['q']) ?>" placeholder="Nom du produit…">
     <select name="categorie">
         <option value="">Toutes les catégories</option>

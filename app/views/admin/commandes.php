@@ -16,6 +16,8 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Administ
             <option value="<?= $e($code) ?>" <?= $filtres['statut'] === $code ? 'selected' : '' ?>><?= $e($texte) ?></option>
         <?php endforeach; ?>
     </select>
+    <label>Du <input type="date" name="du" value="<?= $e($filtres['du']) ?>"></label>
+    <label>Au <input type="date" name="au" value="<?= $e($filtres['au']) ?>"></label>
     <input type="hidden" name="tri" value="<?= $e($filtres['tri']) ?>">
     <input type="hidden" name="ordre" value="<?= $e($filtres['ordre']) ?>">
     <button type="submit" class="button secondary">Rechercher</button>
@@ -40,7 +42,7 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Administ
                 <td><?= $e($commande->client_email) ?></td>
                 <td><?= $e($date($commande->cree_le)) ?></td>
                 <td class="right"><?= $e($prix($commande->total)) ?></td>
-                <td><span class="badge"><?= $e(Commande::STATUTS[$commande->statut]) ?></span></td>
+                <td><span class="badge statut-<?= $e($commande->statut) ?>"><?= $e(Commande::STATUTS[$commande->statut]) ?></span></td>
             </tr>
         <?php endforeach; ?>
     </table>

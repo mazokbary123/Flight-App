@@ -47,7 +47,7 @@ class Commande extends BaseModel
         $this->select('commande.*', 'user.email AS client_email')
             ->join('user', 'user.id = commande.user_id', 'INNER')
             ->eq('commande.id', $id);
-        if (!$lecteur->isAdmin()) {
+        if (!$lecteur->voitToutesLesCommandes()) {
             $this->eq('commande.user_id', $lecteur->id);
         }
         $this->find();
@@ -178,6 +178,13 @@ class Commande extends BaseModel
         }
         if ($filtres['q'] !== '') {
             $requete->like('user.email', '%' . $filtres['q'] . '%');
+        }
+        // Période : du (inclus) au (inclus), dates au format AAAA-MM-JJ déjà vérifiées par le contrôleur
+        if (($filtres['du'] ?? '') !== '') {
+            $requete->gte('commande.cree_le', $filtres['du']);
+        }
+        if (($filtres['au'] ?? '') !== '') {
+            $requete->lt('commande.cree_le', date('Y-m-d', (int) strtotime($filtres['au'] . ' +1 day')));
         }
 
         return $requete;
