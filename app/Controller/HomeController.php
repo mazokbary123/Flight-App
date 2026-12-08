@@ -8,21 +8,17 @@ use App\Utils\Config;
 use flight\Engine;
 
 /**
- * Welcome page controller — canonical controller example for the skeleton.
- *
- * No Flight:: facade. No $_ENV. Inject what you need.
+ * Page d'accueil quand aucune base n'est configurée (voir routes.php).
+ * Avec une base, « / » est la page d'accueil de la boutique (Boutique\AccueilController).
  */
 class HomeController
 {
-    /** @var Engine<object> */
+    /** @var Engine */
     private $app;
 
     /** @var Config */
     private $config;
 
-    /**
-     * @param Engine<object> $app
-     */
     public function __construct(Engine $app, Config $config)
     {
         $this->app = $app;

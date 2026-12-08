@@ -1,0 +1,112 @@
+# Modèle de données
+
+Base SQLite. La structure est dans [schema.sql](../schema.sql), les données de test dans [seed.sql](../seed.sql).
+Les deux fichiers recréent une base vide :
+
+```bash
+sqlite3 ecommerce.sqlite < schema.sql
+sqlite3 ecommerce.sqlite < seed.sql
+```
+
+(`php runway migrate` donne le même résultat à partir du dossier `migrations/`.)
+
+## Schéma
+
+```mermaid
+erDiagram
+    user ||--o{ panier_ligne : "a dans son panier"
+    user ||--o{ commande : "passe"
+    user ||--o{ commande_historique : "change le statut"
+    user ||--o{ journal_action : "supprime / restaure"
+    categorie ||--o{ produit : "contient"
+    produit ||--o{ panier_ligne : "est dans"
+    produit ||--o{ commande_ligne : "est commandé dans"
+    commande ||--|{ commande_ligne : "contient"
+    commande ||--|{ commande_historique : "a un historique"
+
+    user {
+        int id PK
+        text email UK
+        text mot_de_passe_hash
+        text role "client, gestionnaire ou admin"
+        text nom
+        text langue "fr, mg ou en"
+        int notifications "0 ou 1"
+        text cree_le
+    }
+    categorie {
+        int id PK
+        text nom UK
+    }
+    produit {
+        int id PK
+        int categorie_id FK
+        text nom
+        text description
+        int prix "en Ariary, > 0"
+        int stock ">= 0"
+        text cree_le
+        text modifie_le
+        text supprime_le "NULL = visible, date = corbeille"
+    }
+    panier_ligne {
+        int id PK
+        int user_id FK
+        int produit_id FK
+        int quantite "> 0"
+    }
+    commande {
+        int id PK
+        int user_id FK
+        text statut "en_attente, expediee, livree, annulee"
+        text adresse
+        int total "somme des lignes"
+        text cree_le
+    }
+    commande_ligne {
+        int id PK
+        int commande_id FK
+        int produit_id FK
+        int quantite "> 0"
+        int prix_unitaire "prix copié au moment de la commande"
+    }
+    commande_historique {
+        int id PK
+        int commande_id FK
+        text statut
+        int auteur_id FK
+        text cree_le
+    }
+    journal_action {
+        int id PK
+        text table_cible
+        int ligne_id
+        text action "suppression, restauration, suppression_definitive"
+        int auteur_id FK
+        text detail
+        text cree_le
+    }
+    tentative_connexion {
+        int id PK
+        text email
+        text adresse_ip
+        int reussie
+        text cree_le
+    }
+```
+
+GitHub et VS Code (avec l'aperçu Markdown) dessinent ce schéma.
+
+## Règles à retenir
+
+| Règle | Où |
+|---|---|
+| Un client a une seule ligne de panier par produit | `UNIQUE (user_id, produit_id)` sur `panier_ligne` |
+| Le prix d'une commande ne change pas si le produit change de prix | `commande_ligne.prix_unitaire` est copié à la commande |
+| Le total d'une commande est la somme de ses lignes | calculé par `Commande::passerCommande()` |
+| Un produit supprimé va dans la corbeille | `produit.supprime_le` rempli, la ligne reste |
+| Suppression définitive impossible si le produit est dans une commande | `Produit::estDejaCommande()` |
+| Les lignes de panier, de commande et l'historique partent avec leur parent | `ON DELETE CASCADE` |
+| Rôle, langue, statut : seulement des valeurs connues | contraintes `CHECK` |
+
+`tentative_connexion` n'est liée à aucune table : elle compte les échecs de connexion par e-mail et par adresse IP (blocage après 5 échecs en 15 minutes). La table `posts` vient du squelette FlightPHP et n'est pas utilisée par la boutique.
