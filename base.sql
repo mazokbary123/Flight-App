@@ -1,27 +1,41 @@
--- Schéma complet de la base (SQLite) : authentification + boutique (besoins 1 à 6).
+-- Schéma complet de la base (SQLite) : posts, authentification, boutique,
+-- suppression logique et profil.
 -- Pour une base vide : sqlite3 ecommerce.sqlite < base.sql
 -- (ou `php runway migrate`, qui applique les fichiers de migrations/ dans l'ordre).
 
-CREATE TABLE user (
+CREATE TABLE IF NOT EXISTS posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    content TEXT,
+    created_at TEXT,
+    updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS user (
     id                 INTEGER PRIMARY KEY AUTOINCREMENT,
     email              TEXT NOT NULL UNIQUE,
     mot_de_passe_hash  TEXT NOT NULL,
-    role               TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'admin')),
     cree_le            TEXT NOT NULL DEFAULT (datetime('now')),
+    role               TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'admin')),
     nom                TEXT NOT NULL DEFAULT '',
     langue             TEXT NOT NULL DEFAULT 'fr' CHECK (langue IN ('fr', 'mg', 'en')),
     notifications      INTEGER NOT NULL DEFAULT 1 CHECK (notifications IN (0, 1))
 );
 
-CREATE TABLE tentative_connexion (
+CREATE TABLE IF NOT EXISTS tentative_connexion (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     email       TEXT NOT NULL,
     adresse_ip  TEXT NOT NULL,
     reussie     INTEGER NOT NULL,
     cree_le     TEXT NOT NULL DEFAULT (datetime('now'))
 );
-CREATE INDEX idx_tentative_email_date ON tentative_connexion (email, cree_le);
-CREATE INDEX idx_tentative_ip_date ON tentative_connexion (adresse_ip, cree_le);
+CREATE INDEX IF NOT EXISTS idx_tentative_email_date ON tentative_connexion (email, cree_le);
+CREATE INDEX IF NOT EXISTS idx_tentative_ip_date ON tentative_connexion (adresse_ip, cree_le);
+
+-- Données de test pour les posts.
+INSERT INTO posts (title, content, created_at, updated_at) VALUES
+    ('Hello Flight', 'Your first post from the skeleton migration.', datetime('now'), datetime('now')),
+    ('Build something great', 'Inject SimplePdo, use ActiveRecord, render with Twig.', datetime('now'), datetime('now'));
 
 -- Compte administrateur de test : admin@gmail.com / admin1234 (mot de passe haché avec password_hash).
 INSERT INTO user (email, mot_de_passe_hash, role, cree_le)
@@ -41,12 +55,14 @@ CREATE TABLE IF NOT EXISTS produit (
     prix INTEGER NOT NULL CHECK (prix > 0),
     stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
     cree_le TEXT NOT NULL DEFAULT (datetime('now')),
-    modifie_le TEXT NOT NULL DEFAULT (datetime('now'))
+    modifie_le TEXT NOT NULL DEFAULT (datetime('now')),
+    supprime_le TEXT DEFAULT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_produit_categorie ON produit (categorie_id);
 CREATE INDEX IF NOT EXISTS idx_produit_nom ON produit (nom);
 CREATE INDEX IF NOT EXISTS idx_produit_prix ON produit (prix);
+CREATE INDEX IF NOT EXISTS idx_produit_supprime ON produit (supprime_le);
 
 -- Panier gardé en base : il survit au rafraîchissement et à la déconnexion.
 CREATE TABLE IF NOT EXISTS panier_ligne (
@@ -90,6 +106,19 @@ CREATE TABLE IF NOT EXISTS commande_historique (
 );
 
 CREATE INDEX IF NOT EXISTS idx_commande_historique_commande ON commande_historique (commande_id, cree_le);
+
+-- Journal des suppressions, restaurations et suppressions définitives.
+CREATE TABLE IF NOT EXISTS journal_action (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    table_cible TEXT NOT NULL,
+    ligne_id INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('suppression', 'restauration', 'suppression_definitive')),
+    auteur_id INTEGER NOT NULL REFERENCES user(id),
+    detail TEXT NOT NULL DEFAULT '',
+    cree_le TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_journal_action_cible ON journal_action (table_cible, ligne_id, cree_le);
 
 -- Données de test
 INSERT INTO categorie (id, nom) VALUES
