@@ -41,7 +41,7 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Administ
         </tr>
         <?php foreach ($produits as $produit): ?>
             <tr>
-                <td><a href="<?= $e($url('produits/' . $produit->id)) ?>"><?= $e($produit->nom) ?></a></td>
+                <td><?= $e($produit->nom) ?></a></td>
                 <td><?= $e($produit->categorie_nom) ?></td>
                 <td class="right"><?= $e($prix($produit->prix)) ?></td>
                 <td class="right"><?= $e($produit->stock) ?></td>
