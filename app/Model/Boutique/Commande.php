@@ -10,7 +10,9 @@ use App\Utils\Token;
 
 class Commande extends BaseModel
 {
-   
+    // En retard : toujours « en attente » après 2 jours
+    public const DELAI_RETARD_JOURS = 2;
+
     public const STATUTS = [
         'en_attente' => 'En attente',
         'expediee' => 'Expédiée',
@@ -111,6 +113,17 @@ class Commande extends BaseModel
         });
     }
 
+    public function estEnRetard(): bool
+    {
+        return $this->statut === 'en_attente' && $this->cree_le < self::limiteRetard();
+    }
+
+    /** Une commande en attente créée avant cette date est en retard. */
+    private static function limiteRetard(): string
+    {
+        return Token::now(-self::DELAI_RETARD_JOURS * 86400);
+    }
+
     /** Statuts vers lesquels l'admin peut faire passer la commande. */
     public function statutsSuivants(): array
     {
@@ -188,6 +201,9 @@ class Commande extends BaseModel
         }
         if ($filtres['q'] !== '') {
             $requete->like('user.email', '%' . $filtres['q'] . '%');
+        }
+        if (($filtres['retard'] ?? '') === '1') {
+            $requete->eq('commande.statut', 'en_attente')->lt('commande.cree_le', self::limiteRetard());
         }
         // Période : du (inclus) au (inclus), dates au format AAAA-MM-JJ déjà vérifiées par le contrôleur
         if (($filtres['du'] ?? '') !== '') {

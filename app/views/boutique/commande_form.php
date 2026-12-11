@@ -5,10 +5,10 @@ require __DIR__ . '/../layout/header.php';
 $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Panier' => $url('panier'), 'Commande' => null]]);
 ?>
 <div class="narrow card">
-    <h1>Valider la commande</h1>
+    <h1><?= $e($t('Valider la commande')) ?></h1>
 
     <?php if (isset($erreurs['panier'])): ?>
-        <p class="alert-error" role="alert"><strong>Erreur :</strong> <?= $e($erreurs['panier']) ?></p>
+        <p class="alert-error" role="alert"><strong><?= $e($t('Erreur :')) ?></strong> <?= $e($erreurs['panier']) ?></p>
     <?php endif; ?>
 
     <table>
@@ -19,7 +19,7 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Panier' 
             </tr>
         <?php endforeach; ?>
         <tr>
-            <th>Total à payer</th>
+            <th><?= $e($t('Total à payer')) ?></th>
             <th class="right"><?= $e($prix($total)) ?></th>
         </tr>
     </table>
@@ -28,18 +28,18 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Panier' 
         <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
 
         <div class="field">
-            <label for="adresse">Adresse de livraison</label>
+            <label for="adresse"><?= $e($t('Adresse de livraison')) ?></label>
             <textarea id="adresse" name="adresse" rows="3" required><?= $e($adresse) ?></textarea>
             <?php if (isset($erreurs['adresse'])): ?>
                 <span class="error"><?= $e($erreurs['adresse']) ?></span>
             <?php else: ?>
-                <span class="hint">Lot, quartier, ville (10 à 255 caractères).</span>
+                <span class="hint"><?= $e($t('Lot, quartier, ville (10 à 255 caractères).')) ?></span>
             <?php endif; ?>
         </div>
 
         <div class="actions">
-            <a href="<?= $e($url('panier')) ?>">Annuler</a>
-            <button type="submit" class="button">Confirmer la commande</button>
+            <a href="<?= $e($url('panier')) ?>"><?= $e($t('Annuler')) ?></a>
+            <button type="submit" class="button"><?= $e($t('Confirmer la commande')) ?></button>
         </div>
     </form>
 </div>

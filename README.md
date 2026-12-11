@@ -8,6 +8,7 @@ Fonctionnalités en place :
 - **Compte** : inscription, connexion par **JWT**, mot de passe oublié, vérification de l'adresse e-mail, profil.
 - **Boutique** : catalogue, panier, commandes, corbeille, tableau de bord, 3 rôles (client, gestionnaire, admin).
 - **Sécurité** : journal des actions sensibles (`/admin/journal`), historique des statuts de commande.
+- **Confort** : alertes du tableau de bord (stock bas, commandes en retard), site en français, malgache ou anglais, message et bouton « Réessayer » quand la connexion est coupée.
 
 Les **e-mails sont simulés** : le site les écrit dans le fichier `app/log/emails.log`. Ouvrez ce fichier pour trouver le lien de vérification ou de mot de passe oublié.
 
@@ -132,6 +133,7 @@ Flight-App/
 ├── base.sql                  ancien fichier unique, plus à jour : utilisez schema.sql et seed.sql
 ├── migrations/               fichiers SQL appliqués par « php runway migrate »
 ├── public/index.php          point d'entrée du site
+├── public/js/formulaires.js  envoi des formulaires, perte de connexion, recherche
 ├── app/
 │   ├── config/               bootstrap, services, routes
 │   ├── Controller/
@@ -142,6 +144,7 @@ Flight-App/
 │   │   └── Auth/                     User, LoginAttempt
 │   ├── Middleware/           Auth, Guest, Csrf, SecurityHeaders
 │   ├── Utils/                services : Auth, Jwt, AuthCookie, AuthValidator, Csrf, Token
+│   ├── lang/                 traductions : en.php (anglais), mg.php (malgache)
 │   ├── views/
 │   │   ├── layout/                   header.php + footer.php : haut et bas de chaque page (menu, messages)
 │   │   ├── auth/                     formulaires d'authentification (_field.php = un champ)
@@ -175,9 +178,17 @@ sqlite3 ecommerce.sqlite < schema.sql
 sqlite3 ecommerce.sqlite < seed.sql
 ```
 
-`seed.sql` ajoute aussi 3 commandes de test (pour le tableau de bord) et deux comptes : **gestionnaire@gmail.com / gestion1234** et **client@gmail.com / client1234**. Le schéma dessiné des tables est dans [docs/modele-donnees.md](docs/modele-donnees.md).
+`seed.sql` ajoute aussi 4 commandes de test (pour le tableau de bord, dont une en retard) et deux comptes : **gestionnaire@gmail.com / gestion1234** et **client@gmail.com / client1234**. Le schéma dessiné des tables est dans [docs/modele-donnees.md](docs/modele-donnees.md).
 
 **Guide pour débutant** (où trouver quoi, le rôle étape par étape, les pièges évités) : [docs/boutique.md](docs/boutique.md).
+
+### Langues, alertes et perte de connexion
+
+- **Langue** : chacun la choisit dans « Mon compte », partie Préférences (table `preference_utilisateur`). Le français est écrit dans les vues : `<?= $e($t('Panier')) ?>`. Pour traduire un nouveau texte, on l'ajoute dans `app/lang/en.php` et `app/lang/mg.php` ; sans traduction, il reste en français.
+- **Notifications** : quand l'admin change le statut d'une commande, le client reçoit un e-mail (simulé), sauf s'il a décoché la case.
+- **Alertes** : stock bas = de 1 à 5 exemplaires (`Produit::SEUIL_STOCK_BAS`) ; commande en retard = « en attente » depuis plus de 2 jours (`Commande::DELAI_RETARD_JOURS`).
+- **Corbeille** : un produit restauré garde ses anciennes commandes, mais ne revient pas dans les paniers. La corbeille ne se vide jamais toute seule.
+- **Perte de connexion** : le formulaire reste rempli et un bouton « Réessayer » apparaît. Chaque envoi a une clé unique (table `envoi_formulaire`) : si le premier envoi était arrivé, le deuxième n'est pas enregistré.
 
 ### Règles de sécurité appliquées
 
@@ -231,7 +242,22 @@ Le fichier de base (`ecommerce.sqlite`) **n'est pas partagé** par git : chacun 
 
 ---
 
-## 7. Problèmes fréquents
+## 7. Fonctions non terminées et limites
+
+| Fonction | État |
+|---|---|
+| E-mails | Simulés dans `app/log/emails.log` : aucun vrai envoi |
+| Traduction | Menu, pages du client, titres et boutons principaux. Restent en français : les messages d'erreur, les e-mails, et le détail des pages de l'administrateur |
+| Traduction malgache | À relire |
+| Hors ligne | On peut renvoyer un formulaire, mais on ne peut pas ouvrir de page sans réseau |
+| Catégories | Pas de page pour les créer ou les modifier |
+| Heures affichées | En UTC (3 heures de moins qu'à Madagascar) |
+| Clés étrangères | Écrites dans le schéma, mais pas activées dans SQLite : c'est le code PHP qui protège les données liées |
+| Maquettes, test par une personne extérieure | Pas encore faits |
+
+---
+
+## 8. Problèmes fréquents
 
 | Symptôme | Solution |
 |----------|----------|

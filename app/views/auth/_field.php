@@ -18,11 +18,11 @@ $hint = $hint ?? null;
 $attrs = $attrs ?? '';
 ?>
 <div class="field">
-    <label for="<?= $e($name) ?>"><?= $e($label) ?></label>
+    <label for="<?= $e($name) ?>"><?= $e($t($label)) ?></label>
     <input id="<?= $e($name) ?>" name="<?= $e($name) ?>" type="<?= $e($type) ?>"
         <?php if ($value !== null): ?>value="<?= $e($value) ?>"<?php endif; ?>
         <?php if ($error): ?>aria-invalid="true" aria-describedby="<?= $e($name) ?>-error"<?php elseif ($hint): ?>aria-describedby="<?= $e($name) ?>-hint"<?php endif; ?>
         <?= $attrs ?>>
-    <?php if ($hint && !$error): ?><span class="hint" id="<?= $e($name) ?>-hint"><?= $e($hint) ?></span><?php endif; ?>
-    <?php if ($error): ?><span class="error" id="<?= $e($name) ?>-error"><?= $e($error) ?></span><?php endif; ?>
+    <?php if ($hint && !$error): ?><span class="hint" id="<?= $e($name) ?>-hint"><?= $e($t($hint)) ?></span><?php endif; ?>
+    <?php if ($error): ?><span class="error" id="<?= $e($name) ?>-error"><?= $e($t($error)) ?></span><?php endif; ?>
 </div>

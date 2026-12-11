@@ -6,7 +6,7 @@ $title = 'Autorisations';
 require __DIR__ . '/../layout/header.php';
 $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Administration : autorisations' => null]]);
 ?>
-<h1>Autorisations</h1>
+<h1><?= $e($t('Autorisations')) ?></h1>
 <p class="muted">
     Un <strong>client</strong> achète et voit ses propres commandes.
     Un <strong>administrateur</strong> gère aussi les produits, toutes les commandes et les rôles.
@@ -22,8 +22,8 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Administ
     </select>
     <input type="hidden" name="tri" value="<?= $e($filtres['tri']) ?>">
     <input type="hidden" name="ordre" value="<?= $e($filtres['ordre']) ?>">
-    <button type="submit" class="button secondary">Rechercher</button>
-    <a href="<?= $e($url('admin/utilisateurs')) ?>">Effacer</a>
+    <button type="submit" class="button secondary"><?= $e($t('Rechercher')) ?></button>
+    <a href="<?= $e($url('admin/utilisateurs')) ?>"><?= $e($t('Effacer')) ?></a>
 </form>
 
 <?php if ($comptes === []): ?>

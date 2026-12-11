@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Controller\Boutique;
 
 use App\Controller\BaseController;
+use App\Model\Boutique\Commande;
+use App\Model\Boutique\Produit;
 use flight\database\SimplePdo;
 use flight\Engine;
 
@@ -60,8 +62,13 @@ class TableauBordController extends BaseController
         );
 
         $alertes = [
-            'stock_bas' => $this->db->fetchAll(
-                'SELECT id, nom, stock FROM produit WHERE supprime_le IS NULL AND stock > 0 AND stock <= 5 ORDER BY stock ASC, nom ASC LIMIT 10'
+            'stock_bas' => (int) $this->db->fetchField(
+                'SELECT COUNT(*) FROM produit WHERE supprime_le IS NULL AND stock > 0 AND stock <= ?',
+                [Produit::SEUIL_STOCK_BAS]
+            ),
+            'retard' => (int) $this->db->fetchField(
+                "SELECT COUNT(*) FROM commande WHERE statut = 'en_attente' AND cree_le < datetime('now', ?)",
+                ['-' . Commande::DELAI_RETARD_JOURS . ' days']
             ),
             'rupture' => (int) $this->db->fetchField(
                 'SELECT COUNT(*) FROM produit WHERE supprime_le IS NULL AND stock = 0'

@@ -12,6 +12,7 @@ use App\Model\Boutique\PanierLigne;
 use App\Utils\Auth;
 use App\Utils\BoutiqueValidator;
 use App\Utils\Flash;
+use App\Utils\NotificationCommande;
 use flight\database\SimplePdo;
 use flight\Engine;
 
@@ -21,18 +22,20 @@ class CommandeController extends BaseController
     private const PAR_PAGE = 10;
 
     // Filtres de la liste : /commandes?statut=livree&q=client@...&tri=total&ordre=asc
-    private const FILTRES = ['q', 'statut', 'du', 'au', 'tri', 'ordre'];
+    private const FILTRES = ['q', 'statut', 'retard', 'du', 'au', 'tri', 'ordre'];
 
     private SimplePdo $db;
     private Auth $auth;
     private Flash $flash;
+    private NotificationCommande $notification;
 
-    public function __construct(Engine $app, SimplePdo $db, Auth $auth, Flash $flash)
+    public function __construct(Engine $app, SimplePdo $db, Auth $auth, Flash $flash, NotificationCommande $notification)
     {
         parent::__construct($app);
         $this->db = $db;
         $this->auth = $auth;
         $this->flash = $flash;
+        $this->notification = $notification;
     }
 
     // ===================== CLIENT =====================
@@ -156,6 +159,7 @@ class CommandeController extends BaseController
             return;
         }
 
+        $this->notification->statutChange($commande);
         $this->flash->succes('Commande n° ' . $commande->id . ' : statut « ' . Commande::STATUTS[$commande->statut] . ' ».');
         $this->app->redirect('/commandes/' . $commande->id);
     }

@@ -22,6 +22,7 @@ use App\Controller\Boutique\ProduitController;
 use App\Controller\Boutique\TableauBordController;
 use App\Controller\HomeController;
 use App\Middleware\AdminMiddleware;
+use App\Middleware\AntiDoublonMiddleware;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\ClientMiddleware;
 use App\Middleware\CsrfMiddleware;
@@ -132,6 +133,6 @@ $router->group('', function (Router $router) use ($config) {
                     $router->get('/commandes', [CommandeController::class, 'apiToutes']);
                 }, [AdminMiddleware::class]);
             });
-        }, [AuthMiddleware::class]);
+        }, [AuthMiddleware::class, AntiDoublonMiddleware::class]);
     }, [CsrfMiddleware::class]);
 }, [SecurityHeadersMiddleware::class]);

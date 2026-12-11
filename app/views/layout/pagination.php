@@ -5,13 +5,13 @@
 <?php if ($nombreDePages > 1): ?>
     <nav class="pagination">
         <?php if ($page > 1): ?>
-            <a href="<?= $e($url($chemin, $filtres + ['page' => $page - 1])) ?>">← Précédente</a>
+            <a href="<?= $e($url($chemin, $filtres + ['page' => $page - 1])) ?>"><?= $e($t('← Précédente')) ?></a>
         <?php endif; ?>
 
-        <span>Page <?= $e($page) ?> sur <?= $e($nombreDePages) ?></span>
+        <span><?= $e($t('Page %d sur %d', $page, $nombreDePages)) ?></span>
 
         <?php if ($page < $nombreDePages): ?>
-            <a href="<?= $e($url($chemin, $filtres + ['page' => $page + 1])) ?>">Suivante →</a>
+            <a href="<?= $e($url($chemin, $filtres + ['page' => $page + 1])) ?>"><?= $e($t('Suivante →')) ?></a>
         <?php endif; ?>
     </nav>
 <?php endif; ?>

@@ -9,6 +9,9 @@ use App\Utils\Token;
 
 class Produit extends BaseModel
 {
+    // Stock bas : de 1 à 5 exemplaires (0 = rupture)
+    public const SEUIL_STOCK_BAS = 5;
+
     protected static function tableName(): string
     {
         return 'produit';
@@ -191,6 +194,10 @@ class Produit extends BaseModel
         }
         if ($filtres['dispo'] === '1') {
             $requete->gt('produit.stock', 0);
+        } elseif ($filtres['dispo'] === 'bas') {
+            $requete->gt('produit.stock', 0)->lte('produit.stock', self::SEUIL_STOCK_BAS);
+        } elseif ($filtres['dispo'] === '0') {
+            $requete->eq('produit.stock', 0);
         }
 
         return $requete;

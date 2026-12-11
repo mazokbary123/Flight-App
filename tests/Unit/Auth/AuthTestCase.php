@@ -49,6 +49,8 @@ abstract class AuthTestCase extends TestCase
 
     protected LiensCompte $liens;
 
+    protected EmailSimule $emailSimule;
+
     /** @var string */
     private $sessionDir;
 
@@ -67,7 +69,8 @@ abstract class AuthTestCase extends TestCase
         $this->cookie = new FakeAuthCookie(new Collection(), false);
         $this->auth = new Auth($this->db, $this->jwt, $this->cookie, $this->csrf);
         $this->flash = new Flash($this->session);
-        $this->liens = new LiensCompte($this->db, new EmailSimule($this->fichierEmails(), 'http://localhost:8000/'));
+        $this->emailSimule = new EmailSimule($this->fichierEmails(), 'http://localhost:8000/');
+        $this->liens = new LiensCompte($this->db, $this->emailSimule);
     }
 
     protected function tearDown(): void

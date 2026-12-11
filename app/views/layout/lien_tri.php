@@ -8,4 +8,4 @@ if ($estTriee) {
     $fleche = $filtres['ordre'] === 'desc' ? ' ▼' : ' ▲';
 }
 ?>
-<a href="<?= $e($url($chemin, ['tri' => $colonne, 'ordre' => $nouvelOrdre] + $filtres)) ?>"><?= $e($titre . $fleche) ?></a>
+<a href="<?= $e($url($chemin, ['tri' => $colonne, 'ordre' => $nouvelOrdre] + $filtres)) ?>"><?= $e($t($titre) . $fleche) ?></a>
