@@ -22,6 +22,9 @@ Exemple : on ouvre `/produits`.
 | Commandes (client et admin) | [CommandeController.php](../app/Controller/Boutique/CommandeController.php), [Commande.php](../app/Model/Boutique/Commande.php) |
 | API JSON (besoin 2 : routes d'API protégées) | bloc `API JSON` de `ProduitController` (`apiListe`, `apiFiche`) et de `CommandeController` (`apiMesCommandes`, `apiDetail`, `apiToutes`) ; adresses dans le groupe `/api` de `routes.php` |
 | Rôles / page Autorisations | voir § 3 |
+| Alertes du tableau de bord | [TableauBordController.php](../app/Controller/Boutique/TableauBordController.php) (requêtes SQL), filtres `retard` et `dispo=bas` dans les modèles |
+| Langues | [Traducteur.php](../app/Utils/Traducteur.php), textes dans [app/lang/](../app/lang/) |
+| Perte de connexion | [formulaires.js](../public/js/formulaires.js) (navigateur) et [AntiDoublonMiddleware.php](../app/Middleware/AntiDoublonMiddleware.php) (serveur) |
 | Vérification des formulaires | [BoutiqueValidator.php](../app/Utils/BoutiqueValidator.php) |
 | Pages HTML client / admin | [app/views/boutique/](../app/views/boutique/), [app/views/admin/](../app/views/admin/) |
 | Tables et données de test | [migrations/20261206100000_create_boutique.sql](../migrations/20261206100000_create_boutique.sql) (et [schema.sql](../schema.sql), [seed.sql](../seed.sql), schéma dessiné : [modele-donnees.md](modele-donnees.md)) |
@@ -104,7 +107,7 @@ C'est utilisé dans le constructeur de [BaseModel.php](../app/Model/BaseModel.ph
 | | Trop de champs | Commande : 1 champ ; produit : 5 champs, stock 0 par défaut |
 | 9 Profil et paramètres | Mot de passe changé sans vérifier l'ancien | Ancien mot de passe obligatoire (`AccountController::modifierMotDePasse`) |
 | | Rôle modifiable depuis le profil | Le rôle n'est pas dans le formulaire ; seul un admin le change (page Autorisations) |
-| | Préférences perdues à la déconnexion | Langue et notifications gardées en base (colonnes `langue`, `notifications`) |
+| | Préférences perdues à la déconnexion | Langue et notifications gardées en base (table `preference_utilisateur`) |
 | | E-mail modifié sans vérification | Mot de passe actuel redemandé, adresse unique |
 | | Paramètres éparpillés | Tout sur une seule page : « Mon compte » (`/account`) |
 | 10 Retour utilisateur | Aucun message après une action | Message flash (`App\Utils\Flash`) affiché une seule fois sur la page suivante |

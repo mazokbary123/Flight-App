@@ -2,11 +2,11 @@
 // Haut de chaque page : styles + menu. Le menu dépend du rôle (les liens admin ne s'affichent que pour un admin).
 ?>
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<?= $e($langue) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= $e($title) ?> · Flight-App</title>
+    <title><?= $e($t($title)) ?> · Flight-App</title>
     <style nonce="<?= $e($csp_nonce) ?>">
         :root {
             --bg: #f6f7f9; --panel: #fff; --text: #1f2937; --muted: #6b7280;
@@ -46,6 +46,10 @@
         .alert-info { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid #fde68a; border-radius: 6px; background: #fffbeb; }
         .alert-error::before, .alert-info::before { content: "⚠ "; }
         .alert-success::before { content: "✓ "; }
+
+        /* Perte de connexion */
+        .hors-ligne { margin: 0; border-width: 0 0 1px; border-radius: 0; text-align: center; }
+        .envoi-echec { margin-top: 1rem; }
 
         /* Formulaires */
         form.stack { display: flex; flex-direction: column; gap: 1rem; }
@@ -152,45 +156,47 @@
             <?php if ($current_user !== null): ?>
                 <?php if ($current_user->isAdmin()): ?>
                     <!-- Menu administrateur -->
-                    <a href="<?= $e($url('admin/tableau-de-bord')) ?>">Tableau de bord</a>
-                    <a href="<?= $e($url('admin/produits')) ?>">Produits</a>
-                    <a href="<?= $e($url('admin/corbeille')) ?>">Corbeille</a>
-                    <a href="<?= $e($url('admin/commandes')) ?>">Commandes</a>
-                    <a href="<?= $e($url('admin/utilisateurs')) ?>">Autorisations</a>
-                    <a href="<?= $e($url('admin/journal')) ?>">Journal</a>
+                    <a href="<?= $e($url('admin/tableau-de-bord')) ?>"><?= $e($t('Tableau de bord')) ?></a>
+                    <a href="<?= $e($url('admin/produits')) ?>"><?= $e($t('Produits')) ?></a>
+                    <a href="<?= $e($url('admin/corbeille')) ?>"><?= $e($t('Corbeille')) ?></a>
+                    <a href="<?= $e($url('admin/commandes')) ?>"><?= $e($t('Commandes')) ?></a>
+                    <a href="<?= $e($url('admin/utilisateurs')) ?>"><?= $e($t('Autorisations')) ?></a>
+                    <a href="<?= $e($url('admin/journal')) ?>"><?= $e($t('Journal')) ?></a>
                 <?php elseif ($current_user->isGestionnaire()): ?>
                     <!-- Menu gestionnaire : consultation seulement -->
-                    <a href="<?= $e($url('')) ?>">Accueil</a>
-                    <a href="<?= $e($url('produits')) ?>">Catalogue</a>
-                    <a href="<?= $e($url('commandes')) ?>">Commandes</a>
+                    <a href="<?= $e($url('')) ?>"><?= $e($t('Accueil')) ?></a>
+                    <a href="<?= $e($url('produits')) ?>"><?= $e($t('Catalogue')) ?></a>
+                    <a href="<?= $e($url('commandes')) ?>"><?= $e($t('Commandes')) ?></a>
                 <?php else: ?>
                     <!-- Menu client -->
-                    <a href="<?= $e($url('')) ?>">Accueil</a>
-                    <a href="<?= $e($url('produits')) ?>">Catalogue</a>
-                    <a href="<?= $e($url('panier')) ?>">Panier</a>
-                    <a href="<?= $e($url('commandes')) ?>">Mes commandes</a>
+                    <a href="<?= $e($url('')) ?>"><?= $e($t('Accueil')) ?></a>
+                    <a href="<?= $e($url('produits')) ?>"><?= $e($t('Catalogue')) ?></a>
+                    <a href="<?= $e($url('panier')) ?>"><?= $e($t('Panier')) ?></a>
+                    <a href="<?= $e($url('commandes')) ?>"><?= $e($t('Mes commandes')) ?></a>
                 <?php endif; ?>
-                <a href="<?= $e($url('account')) ?>">Mon compte</a>
+                <a href="<?= $e($url('account')) ?>"><?= $e($t('Mon compte')) ?></a>
                 <form method="post" action="<?= $e($url('logout')) ?>">
                     <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
-                    <button type="submit" class="link-button">Se déconnecter</button>
+                    <button type="submit" class="link-button"><?= $e($t('Se déconnecter')) ?></button>
                 </form>
             <?php else: ?>
-                <a href="<?= $e($url('login')) ?>">Connexion</a>
-                <a href="<?= $e($url('register')) ?>">Créer un compte</a>
+                <a href="<?= $e($url('login')) ?>"><?= $e($t('Connexion')) ?></a>
+                <a href="<?= $e($url('register')) ?>"><?= $e($t('Créer un compte')) ?></a>
             <?php endif; ?>
         </nav>
     </header>
+    <!-- Affiché par public/js/formulaires.js quand le réseau est coupé -->
+    <p class="alert-info hors-ligne" id="hors-ligne" role="status" hidden><?= $e($t('Vous êtes hors ligne : rien ne sera envoyé avant le retour de la connexion.')) ?></p>
     <main>
         <?php if ($current_user !== null && $current_user->isClient() && !$current_user->emailVerifie()): ?>
-            <p class="alert-info">Votre adresse e-mail n'est pas encore vérifiée : ouvrez le lien reçu pour pouvoir commander.
-                <a href="<?= $e($url('account')) ?>">Renvoyer le lien</a></p>
+            <p class="alert-info"><?= $e($t('Votre adresse e-mail n\'est pas encore vérifiée : ouvrez le lien reçu pour pouvoir commander.')) ?>
+                <a href="<?= $e($url('account')) ?>"><?= $e($t('Renvoyer le lien')) ?></a></p>
         <?php endif; ?>
         <?php // Besoin 10 : message de retour après une action (texte + icône, pas seulement une couleur) ?>
         <?php foreach ($messages_flash ?? [] as $messageFlash): ?>
             <?php if ($messageFlash['type'] === 'succes'): ?>
-                <p class="alert-success" role="status"><strong>Succès :</strong> <?= $e($messageFlash['texte']) ?></p>
+                <p class="alert-success" role="status"><strong><?= $e($t('Succès :')) ?></strong> <?= $e($t($messageFlash['texte'])) ?></p>
             <?php else: ?>
-                <p class="alert-error" role="alert"><strong>Erreur :</strong> <?= $e($messageFlash['texte']) ?></p>
+                <p class="alert-error" role="alert"><strong><?= $e($t('Erreur :')) ?></strong> <?= $e($t($messageFlash['texte'])) ?></p>
             <?php endif; ?>
         <?php endforeach; ?>

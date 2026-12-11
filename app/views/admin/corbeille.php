@@ -5,24 +5,24 @@ require __DIR__ . '/../layout/header.php';
 $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Produits' => $url('admin/produits'), 'Corbeille' => null]]);
 ?>
 <div class="page-head">
-    <h1>Corbeille</h1>
-    <a href="<?= $e($url('admin/produits')) ?>">← Retour aux produits</a>
+    <h1><?= $e($t('Corbeille')) ?></h1>
+    <a href="<?= $e($url('admin/produits')) ?>"><?= $e($t('← Retour aux produits')) ?></a>
 </div>
 
 <?php if (isset($erreur) && $erreur !== ''): ?>
-    <p class="alert-error" role="alert"><strong>Erreur :</strong> <?= $e($erreur) ?></p>
+    <p class="alert-error" role="alert"><strong><?= $e($t('Erreur :')) ?></strong> <?= $e($erreur) ?></p>
 <?php endif; ?>
 
 <?php if ($produits === []): ?>
-    <div class="card empty"><p>La corbeille est vide.</p></div>
+    <div class="card empty"><p><?= $e($t('La corbeille est vide.')) ?></p></div>
 <?php else: ?>
     <p class="muted"><?= $e($total) ?> produit(s) dans la corbeille</p>
     <table>
         <tr>
-            <th>Nom</th>
-            <th>Catégorie</th>
-            <th class="right">Prix</th>
-            <th>Supprimé le</th>
+            <th><?= $e($t('Nom')) ?></th>
+            <th><?= $e($t('Catégorie')) ?></th>
+            <th class="right"><?= $e($t('Prix')) ?></th>
+            <th><?= $e($t('Supprimé le')) ?></th>
             <th></th>
         </tr>
         <?php foreach ($produits as $produit): ?>
@@ -34,11 +34,11 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), 'Produits
                 <td>
                     <form class="inline" method="post" action="<?= $e($url('admin/produits/' . $produit->id . '/restaurer')) ?>" data-once>
                         <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
-                        <button type="submit" class="button secondary">Restaurer</button>
+                        <button type="submit" class="button secondary"><?= $e($t('Restaurer')) ?></button>
                     </form>
                     <form class="inline" method="post" action="<?= $e($url('admin/produits/' . $produit->id . '/supprimer-definitivement')) ?>" data-confirm="Supprimer définitivement ce produit ? Cette action est irréversible.">
                         <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
-                        <button type="submit" class="button danger">Supprimer définitivement</button>
+                        <button type="submit" class="button danger"><?= $e($t('Supprimer définitivement')) ?></button>
                     </form>
                 </td>
             </tr>

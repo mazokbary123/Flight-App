@@ -17,11 +17,13 @@ use flight\template\View;
  *   $base_url   racine du site, toujours terminée par « / » : <?= $e($base_url) ?>login
  *   $csp_nonce  nonce des balises <style> / <script> en ligne
  *   $app_env    environnement (development, production…)
+ *   $t          texte dans la langue choisie : <?= $e($t('Panier')) ?>
+ *   $langue     code de la langue (fr, mg ou en)
  * Ajoutées à chaque affichage par services.php : $csrf_token, $current_user.
  */
 final class ViewFactory
 {
-    public static function configure(View $view, string $baseUrl, string $nonce, string $env): View
+    public static function configure(View $view, string $baseUrl, string $nonce, string $env, Traducteur $traducteur): View
     {
         $view->extension = '.php';
         // Les données d'une vue ne « fuient » pas dans la suivante (ni dans les sous-vues)
@@ -54,6 +56,8 @@ final class ViewFactory
             'base_url' => $baseUrl,
             'csp_nonce' => $nonce,
             'app_env' => $env,
+            't' => [$traducteur, 'traduire'],
+            'langue' => $traducteur->langue(),
         ]);
 
         return $view;

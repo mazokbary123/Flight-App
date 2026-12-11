@@ -1,6 +1,7 @@
 <?php
 // Admin : tableau de bord. Variables : $indicateurs, $commandesParStatut, $alertes, $commandesRecentes, $ventesParJour, $periode, $periodes, $du (1er jour de la période)
 use App\Model\Boutique\Commande;
+use App\Model\Boutique\Produit;
 
 $title = 'Tableau de bord';
 require __DIR__ . '/../layout/header.php';
@@ -14,7 +15,7 @@ $maxJour = max(array_merge([1], array_column($ventesParJour, 'total')));
 ?>
 
 <div class="page-head">
-    <h1>Tableau de bord</h1>
+    <h1><?= $e($t('Tableau de bord')) ?></h1>
     <!-- Pas de JavaScript : on choisit la période puis on clique sur « Afficher » -->
     <form class="filters" method="get" action="<?= $e($url('admin/tableau-de-bord')) ?>">
         <label for="periode">Période :</label>
@@ -23,14 +24,14 @@ $maxJour = max(array_merge([1], array_column($ventesParJour, 'total')));
                 <option value="<?= $e($p) ?>"<?= $p === $periode ? ' selected' : '' ?>><?= $e($labelsPeriode[$p] ?? $p) ?></option>
             <?php endforeach; ?>
         </select>
-        <button type="submit" class="button secondary">Afficher</button>
+        <button type="submit" class="button secondary"><?= $e($t('Afficher')) ?></button>
     </form>
 </div>
 
 <div class="dashboard-kpi">
     <div class="card kpi">
         <span class="kpi-value"><?= $e($indicateurs['commandes_jour']) ?></span>
-        <span class="kpi-label">Commandes aujourd'hui</span>
+        <span class="kpi-label"><?= $e($t('Commandes aujourd\'hui')) ?></span>
     </div>
     <div class="card kpi">
         <span class="kpi-value"><?= $e($prix($indicateurs['chiffre_affaires'])) ?></span>
@@ -40,42 +41,48 @@ $maxJour = max(array_merge([1], array_column($ventesParJour, 'total')));
         <span class="kpi-value"><?= $e($indicateurs['commandes']) ?></span>
         <span class="kpi-label">Commandes (<?= $e($labelsPeriode[$periode]) ?>)</span>
         <!-- Même période que ce chiffre : la liste affiche le même total -->
-        <a href="<?= $e($url('admin/commandes', $du !== '' ? ['du' => $du] : [])) ?>">Voir ces commandes</a>
+        <a href="<?= $e($url('admin/commandes', $du !== '' ? ['du' => $du] : [])) ?>"><?= $e($t('Voir ces commandes')) ?></a>
     </div>
     <div class="card kpi">
         <span class="kpi-value"><?= $e($indicateurs['produits_actifs']) ?></span>
-        <span class="kpi-label">Produits actifs</span>
-        <a href="<?= $e($url('admin/produits')) ?>">Voir les produits</a>
+        <span class="kpi-label"><?= $e($t('Produits actifs')) ?></span>
+        <a href="<?= $e($url('admin/produits')) ?>"><?= $e($t('Voir les produits')) ?></a>
     </div>
     <div class="card kpi">
         <span class="kpi-value"><?= $e($indicateurs['clients']) ?></span>
-        <span class="kpi-label">Clients inscrits</span>
-        <a href="<?= $e($url('admin/utilisateurs')) ?>">Voir les comptes</a>
+        <span class="kpi-label"><?= $e($t('Clients inscrits')) ?></span>
+        <a href="<?= $e($url('admin/utilisateurs')) ?>"><?= $e($t('Voir les comptes')) ?></a>
     </div>
 </div>
 
-<?php if ($alertes['en_attente'] > 0 || $alertes['rupture'] > 0 || $alertes['stock_bas'] !== []): ?>
+<?php if (array_sum($alertes) > 0): ?>
 <div class="card">
-    <h2>Alertes</h2>
+    <h2><?= $e($t('Alertes')) ?></h2>
     <ul class="alertes-list">
+        <?php if ($alertes['retard'] > 0): ?>
+            <li class="alerte-danger">
+                ⚠ <strong><?= $e($alertes['retard']) ?></strong> <?= $e($t('commande(s) en retard (en attente depuis plus de %d jours).', Commande::DELAI_RETARD_JOURS)) ?>
+                <a href="<?= $e($url('admin/commandes', ['retard' => '1'])) ?>"><?= $e($t('Voir la liste')) ?></a>
+            </li>
+        <?php endif; ?>
         <?php if ($alertes['en_attente'] > 0): ?>
             <li class="alerte-warn">
-                ⚠ <strong><?= $e($alertes['en_attente']) ?></strong> commande(s) en attente de traitement.
-                <a href="<?= $e($url('admin/commandes', ['statut' => 'en_attente'])) ?>">Traiter</a>
+                ⚠ <strong><?= $e($alertes['en_attente']) ?></strong> <?= $e($t('commande(s) en attente de traitement.')) ?>
+                <a href="<?= $e($url('admin/commandes', ['statut' => 'en_attente'])) ?>"><?= $e($t('Voir la liste')) ?></a>
             </li>
         <?php endif; ?>
         <?php if ($alertes['rupture'] > 0): ?>
             <li class="alerte-danger">
-                ⚠ <strong><?= $e($alertes['rupture']) ?></strong> produit(s) en rupture de stock.
-                <a href="<?= $e($url('admin/produits', ['dispo' => '0'])) ?>">Voir</a>
+                ⚠ <strong><?= $e($alertes['rupture']) ?></strong> <?= $e($t('produit(s) en rupture de stock.')) ?>
+                <a href="<?= $e($url('admin/produits', ['dispo' => '0'])) ?>"><?= $e($t('Voir la liste')) ?></a>
             </li>
         <?php endif; ?>
-        <?php foreach ($alertes['stock_bas'] as $produit): ?>
+        <?php if ($alertes['stock_bas'] > 0): ?>
             <li class="alerte-warn">
-                <strong><?= $e($produit['nom']) ?></strong> : plus que <?= $e($produit['stock']) ?> en stock.
-                <a href="<?= $e($url('admin/produits/' . $produit['id'] . '/modifier')) ?>">Modifier</a>
+                ⚠ <strong><?= $e($alertes['stock_bas']) ?></strong> <?= $e($t('produit(s) en stock bas (%d ou moins).', Produit::SEUIL_STOCK_BAS)) ?>
+                <a href="<?= $e($url('admin/produits', ['dispo' => 'bas', 'tri' => 'stock'])) ?>"><?= $e($t('Voir la liste')) ?></a>
             </li>
-        <?php endforeach; ?>
+        <?php endif; ?>
     </ul>
 </div>
 <?php endif; ?>
@@ -86,7 +93,7 @@ $maxJour = max(array_merge([1], array_column($ventesParJour, 'total')));
         <?php if ($periode === 0): ?>
             <p class="muted">Choisissez 7, 30 ou 90 jours pour voir les ventes jour par jour.</p>
         <?php elseif ($ventesParJour === []): ?>
-            <p class="muted">Aucune vente sur cette période.</p>
+            <p class="muted"><?= $e($t('Aucune vente sur cette période.')) ?></p>
         <?php else: ?>
             <!-- Graphique en barres : une barre par jour, avec le montant écrit à côté -->
             <ul class="graphique">
@@ -109,7 +116,7 @@ $maxJour = max(array_merge([1], array_column($ventesParJour, 'total')));
             <ul class="graphique">
                 <?php foreach ($commandesParStatut as $ligne): ?>
                     <li>
-                        <span class="graphique-label"><span class="badge statut-<?= $e($ligne['statut']) ?>"><?= $e(Commande::STATUTS[$ligne['statut']] ?? $ligne['statut']) ?></span></span>
+                        <span class="graphique-label"><span class="badge statut-<?= $e($ligne['statut']) ?>"><?= $e($t(Commande::STATUTS[$ligne['statut']] ?? $ligne['statut'])) ?></span></span>
                         <progress class="barre" max="<?= $e($maxStatut) ?>" value="<?= $e($ligne['nombre']) ?>"></progress>
                         <span class="graphique-valeur"><?= $e($ligne['nombre']) ?></span>
                     </li>
@@ -120,23 +127,23 @@ $maxJour = max(array_merge([1], array_column($ventesParJour, 'total')));
 </div>
 
 <div class="card">
-    <h2>Dernières commandes</h2>
+    <h2><?= $e($t('Dernières commandes')) ?></h2>
     <?php if ($commandesRecentes === []): ?>
         <p class="empty muted">Aucune commande pour le moment.</p>
     <?php else: ?>
         <table>
             <tr>
-                <th>N°</th>
-                <th>Client</th>
-                <th>Statut</th>
-                <th class="right">Total</th>
-                <th>Date</th>
+                <th><?= $e($t('N°')) ?></th>
+                <th><?= $e($t('Client')) ?></th>
+                <th><?= $e($t('Statut')) ?></th>
+                <th class="right"><?= $e($t('Total')) ?></th>
+                <th><?= $e($t('Date')) ?></th>
             </tr>
             <?php foreach ($commandesRecentes as $commande): ?>
                 <tr>
                     <td><a href="<?= $e($url('commandes/' . $commande['id'])) ?>">#<?= $e($commande['id']) ?></a></td>
                     <td><?= $e($commande['client_email']) ?></td>
-                    <td><span class="badge statut-<?= $e($commande['statut']) ?>"><?= $e(Commande::STATUTS[$commande['statut']] ?? $commande['statut']) ?></span></td>
+                    <td><span class="badge statut-<?= $e($commande['statut']) ?>"><?= $e($t(Commande::STATUTS[$commande['statut']] ?? $commande['statut'])) ?></span></td>
                     <td class="right"><?= $e($prix($commande['total'])) ?></td>
                     <td><?= $e($date($commande['cree_le'])) ?></td>
                 </tr>
@@ -146,12 +153,12 @@ $maxJour = max(array_merge([1], array_column($ventesParJour, 'total')));
 </div>
 
 <div class="card">
-    <h2>Raccourcis</h2>
+    <h2><?= $e($t('Raccourcis')) ?></h2>
     <div class="dashboard-shortcuts">
-        <a href="<?= $e($url('admin/produits/nouveau')) ?>" class="button">Nouveau produit</a>
-        <a href="<?= $e($url('admin/commandes')) ?>" class="button secondary">Commandes</a>
+        <a href="<?= $e($url('admin/produits/nouveau')) ?>" class="button"><?= $e($t('Nouveau produit')) ?></a>
+        <a href="<?= $e($url('admin/commandes')) ?>" class="button secondary"><?= $e($t('Commandes')) ?></a>
         <a href="<?= $e($url('admin/corbeille')) ?>" class="button secondary">Corbeille<?php if ($indicateurs['produits_corbeille'] > 0): ?> (<?= $e($indicateurs['produits_corbeille']) ?>)<?php endif; ?></a>
-        <a href="<?= $e($url('admin/utilisateurs')) ?>" class="button secondary">Autorisations</a>
+        <a href="<?= $e($url('admin/utilisateurs')) ?>" class="button secondary"><?= $e($t('Autorisations')) ?></a>
     </div>
 </div>
 

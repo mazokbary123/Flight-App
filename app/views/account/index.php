@@ -3,11 +3,12 @@
 // Variables : $user, $erreurs, $saisie (nom, email). Le message de succès est affiché par layout/header.php.
 use App\Model\Auth\User;
 
+$preferences = $user->preferences();
 $title = 'Mon compte';
 require __DIR__ . '/../layout/header.php';
 ?>
 <div class="narrow">
-    <h1><?= $e($title) ?></h1>
+    <h1><?= $e($t($title)) ?></h1>
 
     <?php if ($erreurs !== []): ?>
         <p class="alert-error" role="alert"><strong>Erreur :</strong> rien n'a été enregistré, corrigez le champ en rouge.</p>
@@ -15,22 +16,22 @@ require __DIR__ . '/../layout/header.php';
 
     <div class="card">
         <p><?= $e($user->email) ?>
-            <span class="badge"><?= $user->emailVerifie() ? 'Adresse vérifiée' : 'Adresse non vérifiée' ?></span></p>
+            <span class="badge"><?= $e($t($user->emailVerifie() ? 'Adresse vérifiée' : 'Adresse non vérifiée')) ?></span></p>
         <?php if ($user->adresseAVerifier() !== null): ?>
             <p class="muted">Un lien de confirmation a été envoyé à <strong><?= $e($user->adresseAVerifier()) ?></strong>.
                 <?php if ($user->email_en_attente !== null): ?>Votre adresse actuelle reste utilisée jusqu'à la confirmation.<?php endif; ?></p>
             <form class="inline" method="post" action="<?= $e($url('account/renvoyer-lien')) ?>" data-once>
                 <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
-                <button type="submit" class="button secondary">Renvoyer le lien</button>
+                <button type="submit" class="button secondary"><?= $e($t('Renvoyer le lien')) ?></button>
             </form>
         <?php endif; ?>
-        <p>Rôle : <span class="badge"><?= $e(User::ROLES[$user->role] ?? $user->role) ?></span>
-            <span class="muted">(seul un administrateur peut le changer)</span></p>
-        <p class="muted">Membre depuis le <?= $e(date('d/m/Y', (int) strtotime($user->cree_le))) ?></p>
+        <p><?= $e($t('Rôle')) ?> : <span class="badge"><?= $e($t(User::ROLES[$user->role] ?? $user->role)) ?></span>
+            <span class="muted">(<?= $e($t('seul un administrateur peut le changer')) ?>)</span></p>
+        <p class="muted"><?= $e($t('Membre depuis le')) ?> <?= $e(date('d/m/Y', (int) strtotime($user->cree_le))) ?></p>
     </div>
 
     <div class="card">
-        <h2>Informations personnelles</h2>
+        <h2><?= $e($t('Informations personnelles')) ?></h2>
         <form class="stack" method="post" action="<?= $e($url('account/profil')) ?>" data-once novalidate>
             <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
             <?php $this->render('auth/_field', [
@@ -50,13 +51,13 @@ require __DIR__ . '/../layout/header.php';
                 'attrs' => 'autocomplete="current-password"',
             ]) ?>
             <div class="actions">
-                <button type="submit" class="button">Enregistrer</button>
+                <button type="submit" class="button"><?= $e($t('Enregistrer')) ?></button>
             </div>
         </form>
     </div>
 
     <div class="card">
-        <h2>Mot de passe</h2>
+        <h2><?= $e($t('Mot de passe')) ?></h2>
         <form class="stack" method="post" action="<?= $e($url('account/mot-de-passe')) ?>" data-once novalidate>
             <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
             <?php $this->render('auth/_field', [
@@ -75,36 +76,34 @@ require __DIR__ . '/../layout/header.php';
                 'attrs' => 'required autocomplete="new-password"',
             ]) ?>
             <div class="actions">
-                <button type="submit" class="button">Changer le mot de passe</button>
+                <button type="submit" class="button"><?= $e($t('Changer le mot de passe')) ?></button>
             </div>
         </form>
     </div>
 
     <div class="card">
-        <h2>Préférences</h2>
+        <h2><?= $e($t('Préférences')) ?></h2>
         <!-- Enregistrées en base : elles restent après la déconnexion -->
         <form class="stack" method="post" action="<?= $e($url('account/preferences')) ?>" data-once>
             <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
             <div class="field">
-                <label for="langue">Langue</label>
+                <label for="langue"><?= $e($t('Langue')) ?></label>
                 <select id="langue" name="langue">
                     <?php foreach (User::LANGUES as $code => $texte): ?>
-                        <option value="<?= $e($code) ?>" <?= $user->langue === $code ? 'selected' : '' ?>><?= $e($texte) ?></option>
+                        <option value="<?= $e($code) ?>" <?= $preferences->langue === $code ? 'selected' : '' ?>><?= $e($texte) ?></option>
                     <?php endforeach; ?>
                 </select>
                 <?php if (isset($erreurs['langue'])): ?>
                     <span class="error"><?= $e($erreurs['langue']) ?></span>
-                <?php else: ?>
-                    <span class="hint">Le site n'existe qu'en français pour le moment : votre choix est enregistré.</span>
                 <?php endif; ?>
             </div>
             <label>
-                <input type="checkbox" name="notifications" value="1" <?= (int) $user->notifications === 1 ? 'checked' : '' ?>>
-                Notifications : être prévenu quand le statut de mes commandes change
+                <input type="checkbox" name="notifications" value="1" <?= $preferences->veutDesNotifications() ? 'checked' : '' ?>>
+                <?= $e($t('Notifications : être prévenu quand le statut de mes commandes change')) ?>
             </label>
-            <span class="hint">Choix enregistré ; aucun e-mail n'est envoyé dans cette version de test.</span>
+            <span class="hint"><?= $e($t('Les e-mails sont simulés : ils sont écrits dans app/log/emails.log.')) ?></span>
             <div class="actions">
-                <button type="submit" class="button">Enregistrer</button>
+                <button type="submit" class="button"><?= $e($t('Enregistrer')) ?></button>
             </div>
         </form>
     </div>

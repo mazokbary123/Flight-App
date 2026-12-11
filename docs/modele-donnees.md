@@ -19,6 +19,8 @@ erDiagram
     user ||--o{ commande_historique : "change le statut"
     user ||--o{ journal_action : "fait une action sensible"
     user ||--o{ jeton_compte : "reçoit un lien"
+    user ||--o| preference_utilisateur : "choisit"
+    user ||--o{ envoi_formulaire : "envoie"
     categorie ||--o{ produit : "contient"
     produit ||--o{ panier_ligne : "est dans"
     produit ||--o{ commande_ligne : "est commandé dans"
@@ -31,11 +33,23 @@ erDiagram
         text mot_de_passe_hash
         text role "client, gestionnaire ou admin"
         text nom
-        text langue "fr, mg ou en"
-        int notifications "0 ou 1"
         text email_verifie_le "NULL = adresse pas vérifiée"
         text email_en_attente "nouvelle adresse à confirmer"
         text cree_le
+    }
+    preference_utilisateur {
+        int id PK
+        int user_id FK "UNIQUE : une ligne par compte"
+        text langue "fr, mg ou en"
+        int notifications "0 ou 1"
+        text modifie_le
+    }
+    envoi_formulaire {
+        int id PK
+        int user_id FK
+        text cle "UNIQUE avec user_id"
+        text retour "page ouverte après l'envoi"
+        text cree_le "effacé après 24 heures"
     }
     jeton_compte {
         int id PK
@@ -128,7 +142,8 @@ GitHub et VS Code (avec l'aperçu Markdown) dessinent ce schéma.
 | Le total d'une commande est la somme de ses lignes | calculé par `Commande::passerCommande()` |
 | Un produit supprimé va dans la corbeille | `produit.supprime_le` rempli, la ligne reste |
 | Suppression définitive impossible si le produit est dans une commande | `Produit::estDejaCommande()` |
-| Les lignes de panier, de commande et l'historique partent avec leur parent | `ON DELETE CASCADE` |
+| Une commande ou un compte n'est jamais effacé : les lignes liées ne peuvent pas rester seules | pas de bouton pour le faire. Attention : `ON DELETE CASCADE` est écrit dans le schéma, mais SQLite ne l'applique pas (clés étrangères non activées) |
+| Un formulaire renvoyé après une coupure n'est enregistré qu'une fois | `UNIQUE (user_id, cle)` sur `envoi_formulaire` |
 | Rôle, langue, statut : seulement des valeurs connues | contraintes `CHECK` |
 
 `demande_lien` n'est liée à aucune table : elle limite les demandes de lien, même pour une adresse inconnue. `tentative_connexion` non plus : elle compte les échecs de connexion par e-mail et par adresse IP (blocage après 5 échecs en 15 minutes). La table `posts` vient du squelette FlightPHP et n'est pas utilisée par la boutique.

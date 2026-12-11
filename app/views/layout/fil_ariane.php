@@ -6,9 +6,9 @@
     <?php foreach ($liens as $texte => $lien): ?>
         <?php if ($numero > 0): ?> › <?php endif; ?>
         <?php if ($lien === null): ?>
-            <span><?= $e($texte) ?></span>
+            <span><?= $e($t($texte)) ?></span>
         <?php else: ?>
-            <a href="<?= $e($lien) ?>"><?= $e($texte) ?></a>
+            <a href="<?= $e($lien) ?>"><?= $e($t($texte)) ?></a>
         <?php endif; ?>
         <?php $numero++; ?>
     <?php endforeach; ?>

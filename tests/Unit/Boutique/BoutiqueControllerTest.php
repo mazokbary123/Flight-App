@@ -17,7 +17,9 @@ use App\Model\Boutique\Commande;
 use App\Model\Boutique\CommandeException;
 use App\Model\Boutique\JournalAction;
 use App\Model\Boutique\PanierLigne;
+use App\Model\Boutique\Produit;
 use App\Utils\Config;
+use App\Utils\NotificationCommande;
 use flight\Engine;
 use flight\net\Request;
 use flight\net\Response;
@@ -86,7 +88,9 @@ class BoutiqueControllerTest extends AuthTestCase
 
     private function commandes(): CommandeController
     {
-        return new CommandeController($this->app, $this->db, $this->auth, $this->flash);
+        $notification = new NotificationCommande($this->db, $this->emailSimule);
+
+        return new CommandeController($this->app, $this->db, $this->auth, $this->flash, $notification);
     }
 
     // ===================== Besoin 2 : autorisation =====================
@@ -459,6 +463,32 @@ class BoutiqueControllerTest extends AuthTestCase
         $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM journal_action WHERE ligne_id = 31 AND action = ?', ['restauration']));
     }
 
+    public function testRestoreIsRefusedWhenTheNameIsTaken(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $nom = (string) $this->db->fetchField('SELECT nom FROM produit WHERE id = 1');
+        $this->produits()->supprimer('1');
+        $this->db->runQuery('UPDATE produit SET nom = ? WHERE id = 2', [$nom]);
+
+        $this->produits()->restaurer('1');
+        $this->assertSame(409, $this->response->status());
+        $this->assertNotNull($this->db->fetchField('SELECT supprime_le FROM produit WHERE id = 1'));
+    }
+
+    public function testRestoreKeepsOrdersButNotCarts(): void
+    {
+        $alice = $this->createUser('alice@example.com');
+        $id = $this->commandeDe($alice);
+        (new PanierLigne($this->db))->definirQuantite($alice->id, 1, 2);
+        $this->connecter('admin@gmail.com');
+
+        $this->produits()->supprimer('1');
+        $this->produits()->restaurer('1');
+
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM commande_ligne WHERE commande_id = ? AND produit_id = 1', [$id]));
+        $this->assertSame(0, (new PanierLigne($this->db))->quantiteDe($alice->id, 1));
+    }
+
     public function testPermanentDeleteFromTrash(): void
     {
         $this->connecter('admin@gmail.com');
@@ -593,21 +623,67 @@ class BoutiqueControllerTest extends AuthTestCase
     public function testTableauDeBordAlertesShowLowStock(): void
     {
         $this->connecter('admin@gmail.com');
-        $this->db->runQuery('UPDATE produit SET stock = 3 WHERE id = 1');
-        $this->app->expects($this->once())->method('render')->with(
-            'admin/tableau_de_bord',
-            $this->callback(static function (array $data): bool {
-                $stockBas = $data['alertes']['stock_bas'];
-                foreach ($stockBas as $p) {
-                    if ((int) $p['id'] === 1) {
-                        return true;
-                    }
-                }
-                return false;
-            })
-        );
+        $this->db->runQuery('UPDATE produit SET stock = 5 WHERE id = 1');
+        $this->db->runQuery('UPDATE produit SET stock = 6 WHERE id = 2');
+        $this->db->runQuery('UPDATE produit SET stock = 1, supprime_le = cree_le WHERE id = 3');
 
+        $alertes = $this->alertes();
+        $this->assertSame(1, $alertes['stock_bas'], '6 = pas bas, corbeille = pas comptée');
+        $this->assertSame(3, $alertes['rupture']);
+
+        // Le lien de l'alerte ouvre une liste avec le même nombre de produits
+        $filtres = ['q' => '', 'categorie' => '', 'tri' => '', 'ordre' => ''];
+        $this->assertSame(1, (new Produit($this->db))->compter($filtres + ['dispo' => 'bas']));
+        $this->assertSame(3, (new Produit($this->db))->compter($filtres + ['dispo' => '0']));
+    }
+
+    public function testLateOrdersAlert(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $alice = $this->createUser('alice@example.com');
+        $dates = ['-3 days', '-1 day', '-3 days'];
+        foreach ($dates as $date) {
+            $id = $this->commandeDe($alice);
+            $this->db->runQuery("UPDATE commande SET cree_le = datetime('now', ?) WHERE id = ?", [$date, $id]);
+        }
+        $this->db->runQuery("UPDATE commande SET statut = 'expediee' WHERE id = 3");
+
+        $this->assertSame(1, $this->alertes()['retard'], 'ni la récente, ni celle déjà expédiée');
+        $filtres = ['q' => '', 'statut' => '', 'tri' => '', 'ordre' => '', 'retard' => '1'];
+        $retard = (new Commande($this->db))->lister($filtres, null, 0, 10);
+        $this->assertCount(1, $retard);
+        $this->assertSame(1, (int) $retard[0]->id);
+        $this->assertTrue($retard[0]->estEnRetard());
+    }
+
+    private function alertes(): array
+    {
+        $alertes = [];
+        $this->app->method('render')->willReturnCallback(static function (string $vue, array $data) use (&$alertes): void {
+            $alertes = $data['alertes'];
+        });
         (new TableauBordController($this->app, $this->db))->index();
+
+        return $alertes;
+    }
+
+    // ===================== Notifications =====================
+
+    public function testClientIsToldOfStatusChangeUnlessTheyRefused(): void
+    {
+        $alice = $this->createUser('alice@example.com');
+        $id = $this->commandeDe($alice);
+        $this->connecter('admin@gmail.com');
+
+        $this->post(['statut' => 'expediee']);
+        $this->commandes()->changerStatut((string) $id);
+        $this->assertStringContainsString('À : alice@example.com', $this->emails());
+        $this->assertStringContainsString('Expédiée', $this->emails());
+
+        $alice->modifierPreferences('fr', false);
+        $this->post(['statut' => 'livree']);
+        $this->commandes()->changerStatut((string) $id);
+        $this->assertStringNotContainsString('Livrée', $this->emails());
     }
 
     // ===================== Besoin 10 : retour utilisateur =====================

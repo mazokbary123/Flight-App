@@ -137,11 +137,14 @@ class User extends BaseModel
         $this->update();
     }
 
+    public function preferences(): Preference
+    {
+        return $this->related(Preference::class)->de($this->id);
+    }
+
     public function modifierPreferences(string $langue, bool $notifications): void
     {
-        $this->langue = $langue;
-        $this->notifications = $notifications ? 1 : 0;
-        $this->update();
+        $this->preferences()->enregistrer($langue, $notifications);
     }
 
     // ===================== VÉRIFICATION DE L'ADRESSE E-MAIL =====================

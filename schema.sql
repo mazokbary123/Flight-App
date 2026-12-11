@@ -20,11 +20,30 @@ CREATE TABLE IF NOT EXISTS user (
     cree_le            TEXT NOT NULL DEFAULT (datetime('now')),
     role               TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'admin', 'gestionnaire')),
     nom                TEXT NOT NULL DEFAULT '',
-    langue             TEXT NOT NULL DEFAULT 'fr' CHECK (langue IN ('fr', 'mg', 'en')),
-    notifications      INTEGER NOT NULL DEFAULT 1 CHECK (notifications IN (0, 1)),
     email_verifie_le   TEXT DEFAULT NULL,
     email_en_attente   TEXT DEFAULT NULL
 );
+
+-- Préférences : une ligne par compte (pas de ligne = français, notifications activées).
+CREATE TABLE IF NOT EXISTS preference_utilisateur (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE REFERENCES user(id) ON DELETE CASCADE,
+    langue TEXT NOT NULL DEFAULT 'fr' CHECK (langue IN ('fr', 'mg', 'en')),
+    notifications INTEGER NOT NULL DEFAULT 1 CHECK (notifications IN (0, 1)),
+    modifie_le TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Formulaires déjà enregistrés : un nouvel essai après une coupure ne crée pas de doublon.
+CREATE TABLE IF NOT EXISTS envoi_formulaire (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+    cle TEXT NOT NULL,
+    retour TEXT NOT NULL,
+    cree_le TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (user_id, cle)
+);
+
+CREATE INDEX IF NOT EXISTS idx_envoi_formulaire_date ON envoi_formulaire (cree_le);
 
 -- Jetons des liens envoyés par e-mail. On garde seulement leur hash (SHA-256), jamais le jeton.
 CREATE TABLE IF NOT EXISTS jeton_compte (
@@ -164,4 +183,5 @@ INSERT INTO _migrations (name, applied_at) VALUES
     ('20261207120000_create_profil.sql', datetime('now')),
     ('202612081000000_create_role_gestionnaire.sql', datetime('now')),
     ('202612082000000_create_role_gestionnaire.sql', datetime('now')),
-    ('20261211090000_create_securite_compte.sql', datetime('now'));
+    ('20261211090000_create_securite_compte.sql', datetime('now')),
+    ('20261211140000_create_preference_utilisateur.sql', datetime('now'));

@@ -96,6 +96,19 @@ Pour chaque piste : la question, ce que nous avons compris, ce que nous avons fa
 - WebAIM, *Contrast Checker* : https://webaim.org/resources/contrastchecker/
 - MDN, les media queries : https://developer.mozilla.org/fr/docs/Web/CSS/CSS_media_queries/Using_media_queries
 
+## 8. Perte de connexion et nouvel essai sans doublon
+
+**Question :** que faire si le réseau est coupé pendant l'envoi d'un formulaire ?
+
+**Ce que nous avons compris :** quand l'envoi échoue, le navigateur ne sait pas si le serveur a reçu la demande ou non : c'est peut-être seulement la réponse qui s'est perdue. Si on renvoie sans réfléchir, la demande peut être faite deux fois. La solution connue s'appelle la *clé d'idempotence* : le navigateur donne un numéro unique à l'envoi et garde le même quand il réessaie ; le serveur note les numéros déjà traités. Pour savoir si on est en ligne, `navigator.onLine` aide, mais il peut se tromper (connecté au Wi-Fi sans Internet) : il faut aussi attraper l'échec de l'envoi.
+
+**Ce que nous avons fait :** les formulaires sont envoyés avec `fetch()`. En cas d'échec, la page ne change pas (la saisie reste), avec un message et un bouton « Réessayer ». La clé est gardée 24 heures dans la table `envoi_formulaire`.
+
+**Sources :**
+- MDN, `navigator.onLine` : https://developer.mozilla.org/fr/docs/Web/API/Navigator/onLine
+- MDN, utiliser `fetch()` : https://developer.mozilla.org/fr/docs/Web/API/Fetch_API/Using_Fetch
+- Stripe, *Idempotent requests* : https://docs.stripe.com/api/idempotent_requests
+
 ## Ce qui reste ouvert
 
 - Pagination par clé pour les dernières pages d'une très longue liste.

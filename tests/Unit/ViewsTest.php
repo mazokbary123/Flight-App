@@ -10,6 +10,7 @@ use App\Model\Boutique\Commande;
 use App\Model\Boutique\JournalAction;
 use App\Model\Boutique\PanierLigne;
 use App\Model\Boutique\Produit;
+use App\Utils\Traducteur;
 use App\Utils\ViewFactory;
 use flight\database\SimplePdo;
 use flight\template\View;
@@ -30,9 +31,12 @@ class ViewsTest extends TestCase
     /** @var SimplePdo */
     private $db;
 
+    private Traducteur $traducteur;
+
     protected function setUp(): void
     {
-        $this->view = ViewFactory::configure(new View(dirname(__DIR__, 2) . '/app/views'), '/', 'nonce-123', 'test');
+        $this->traducteur = new Traducteur(dirname(__DIR__, 2) . '/app/lang');
+        $this->view = ViewFactory::configure(new View(dirname(__DIR__, 2) . '/app/views'), '/', 'nonce-123', 'test', $this->traducteur);
         $this->view->set(['csrf_token' => 'csrf-abc', 'current_user' => null]);
 
         $this->db = TestDatabase::create();
@@ -229,8 +233,76 @@ class ViewsTest extends TestCase
     {
         $html = $this->render('auth/login', ['error' => null, 'old' => ['email' => '']]);
 
-        $this->assertStringContainsString("textContent = 'Envoi…'", $html, 'indicateur de chargement');
-        $this->assertStringContainsString("addEventListener('pageshow'", $html, 'pas de chargement sans fin au retour');
+        $this->assertStringContainsString('src="/js/formulaires.js"', $html);
+        $this->assertStringContainsString('data-envoi="Envoi…"', $html, 'indicateur de chargement');
+        $this->assertStringContainsString("addEventListener('pageshow'", $this->script(), 'pas de chargement sans fin au retour');
+    }
+
+    public function testConnectionLossIsExplained(): void
+    {
+        $html = $this->render('auth/login', ['error' => null, 'old' => ['email' => '']]);
+
+        $this->assertMatchesRegularExpression('#id="hors-ligne"[^>]* hidden>Vous êtes hors ligne#', $html);
+        $this->assertStringContainsString('Votre saisie est conservée.', $html);
+        $this->assertStringContainsString('data-reessayer="Réessayer"', $html);
+        // Chaque texte lu par le script existe dans la page
+        preg_match_all('/textes\.(\w+)/', $this->script(), $lus);
+        foreach (array_unique($lus[1]) as $nom) {
+            $this->assertStringContainsString('data-' . $nom . '="', $html);
+        }
+    }
+
+    private function script(): string
+    {
+        return (string) file_get_contents(dirname(__DIR__, 2) . '/public/js/formulaires.js');
+    }
+
+    // ===================== Langues =====================
+
+    public function testPagesAreTranslated(): void
+    {
+        $client = $this->client();
+        $this->traducteur->choisir('en');
+        $this->view->set(['current_user' => $client, 'langue' => 'en']);
+
+        $html = $this->render('home', ['user' => $client, 'nouveautes' => []]);
+        $this->assertStringContainsString('<html lang="en">', $html);
+        $this->assertStringContainsString('>My orders</a>', $html);
+        $this->assertStringContainsString('Welcome to the shop', $html);
+        $this->assertStringNotContainsString('Mes commandes', $html);
+    }
+
+    public function testUnknownLanguageOrTextStaysInFrench(): void
+    {
+        $this->traducteur->choisir('../config/config');
+        $this->assertSame('fr', $this->traducteur->langue());
+
+        $this->traducteur->choisir('mg');
+        $this->assertSame('Harona', $this->traducteur->traduire('Panier'));
+        $this->assertSame('Texte jamais traduit', $this->traducteur->traduire('Texte jamais traduit'));
+        $this->assertSame('Pejy 2 amin\'ny 5', $this->traducteur->traduire('Page %d sur %d', 2, 5));
+    }
+
+    public function testEveryLanguageHasEveryText(): void
+    {
+        $racine = dirname(__DIR__, 2) . '/app/';
+        $textes = [];
+        $fichiers = array_merge(glob($racine . 'views/*.php') ?: [], glob($racine . 'views/*/*.php') ?: []);
+        foreach ($fichiers as $fichier) {
+            preg_match_all("/\\\$t\('((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($fichier), $trouves);
+            foreach ($trouves[1] as $texte) {
+                $textes[] = stripslashes($texte);
+            }
+        }
+        $this->assertGreaterThan(50, count(array_unique($textes)));
+
+        foreach (['en', 'mg'] as $langue) {
+            $traductions = require $racine . 'lang/' . $langue . '.php';
+            $this->assertSame([], array_values(array_diff($textes, array_keys($traductions))), 'textes sans traduction : ' . $langue);
+            foreach ($traductions as $francais => $traduction) {
+                $this->assertSame(substr_count($francais, '%d'), substr_count($traduction, '%d'), $francais);
+            }
+        }
     }
 
     public function testCatalogueKeepsFiltersInLinks(): void
@@ -315,6 +387,7 @@ class ViewsTest extends TestCase
             'filtres' => $filtres, 'categories' => $categories,
         ]);
         $this->assertStringContainsString('Stock ▲', $html);
+        $this->assertStringContainsString('<option value="bas" >Stock bas (1 - 5)</option>', $html);
         $this->assertStringContainsString('href="/admin/produits?tri=stock&amp;ordre=desc"', $html);
 
         $html = $this->render('admin/produit_form', [
@@ -330,7 +403,7 @@ class ViewsTest extends TestCase
         $html = $this->render('admin/produit_form', ['produit' => $produit, 'categories' => $categories, 'erreurs' => [], 'valeurs' => ['nom' => 'x', 'categorie_id' => '1', 'prix' => '1', 'stock' => '1', 'description' => '']]);
         $this->assertStringContainsString('action="/admin/produits/1/supprimer"', $html);
 
-        $html = $this->render('admin/commandes', ['commandes' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => ['q' => '', 'statut' => 'annulee', 'du' => '2026-12-01', 'au' => '', 'tri' => '', 'ordre' => '']]);
+        $html = $this->render('admin/commandes', ['commandes' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => ['q' => '', 'statut' => 'annulee', 'retard' => '', 'du' => '2026-12-01', 'au' => '', 'tri' => '', 'ordre' => '']]);
         $this->assertStringContainsString('Aucune commande', $html);
 
         $html = $this->render('admin/corbeille', ['produits' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1]);
@@ -377,7 +450,8 @@ class ViewsTest extends TestCase
                 ['statut' => 'livree', 'nombre' => 2],
             ],
             'alertes' => [
-                'stock_bas' => [['id' => 1, 'nom' => self::XSS, 'stock' => 2]],
+                'stock_bas' => 2,
+                'retard' => 4,
                 'rupture' => 1,
                 'en_attente' => 3,
             ],
@@ -393,7 +467,7 @@ class ViewsTest extends TestCase
         ]);
 
         $this->assertStringContainsString('Tableau de bord', $html);
-        $this->assertStringContainsString("Commandes aujourd'hui", $html);
+        $this->assertStringContainsString('Commandes aujourd&#039;hui', $html);
         $this->assertStringContainsString('<progress class="barre" max="50000" value="50000">', $html, 'graphique en barres');
         $this->assertStringContainsString('href="/admin/commandes?du=2026-11-08"', $html, 'même période que la liste');
         $this->assertStringContainsString('href="/commandes/1"', $html, 'lien vers le détail de la commande');
@@ -404,6 +478,11 @@ class ViewsTest extends TestCase
         $this->assertStringContainsString('Alertes', $html);
         $this->assertStringContainsString('commande(s) en attente', $html);
         $this->assertStringContainsString('rupture de stock', $html);
+        // Chaque alerte : une icône, un texte et un lien vers sa liste filtrée
+        $this->assertSame(4, substr_count($html, '⚠ <strong>'));
+        foreach (['produits?dispo=bas&amp;tri=stock', 'produits?dispo=0', 'commandes?retard=1', 'commandes?statut=en_attente'] as $lien) {
+            $this->assertStringContainsString('href="/admin/' . $lien . '"', $html);
+        }
         $this->assertStringContainsString('alice@example.com', $html);
         $this->assertStringContainsString('href="/admin/produits/nouveau"', $html);
         $this->assertStringContainsString('Corbeille (2)', $html);
@@ -411,7 +490,7 @@ class ViewsTest extends TestCase
         $emptyHtml = $this->render('admin/tableau_de_bord', [
             'indicateurs' => ['produits_actifs' => 0, 'produits_corbeille' => 0, 'commandes_jour' => 0, 'commandes' => 0, 'chiffre_affaires' => 0, 'clients' => 0],
             'commandesParStatut' => [],
-            'alertes' => ['stock_bas' => [], 'rupture' => 0, 'en_attente' => 0],
+            'alertes' => ['stock_bas' => 0, 'retard' => 0, 'rupture' => 0, 'en_attente' => 0],
             'commandesRecentes' => [],
             'ventesParJour' => [],
             'periode' => 30,
@@ -457,7 +536,7 @@ class ViewsTest extends TestCase
         $html = $this->render('boutique/catalogue', ['produits' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => $filtres, 'categories' => []]);
 
         $this->assertStringContainsString('data-recherche-auto', $html);
-        $this->assertStringContainsString('}, 600);', $html, 'délai de 600 ms après la dernière lettre');
+        $this->assertStringContainsString('}, 600);', $this->script(), 'délai de 600 ms après la dernière lettre');
         $this->assertStringContainsString('>Rechercher</button>', $html, 'le bouton reste disponible');
     }
 

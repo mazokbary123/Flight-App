@@ -22,6 +22,7 @@ use App\Utils\DatabaseFactory;
 use App\Utils\EmailSimule;
 use App\Utils\Flash;
 use App\Utils\Jwt;
+use App\Utils\Traducteur;
 use App\Utils\ViewFactory;
 use Dice\Dice;
 use flight\database\SimplePdo;
@@ -72,7 +73,8 @@ if (DatabaseFactory::isEnabled($config)) {
 // ---------------------------------------------------------------------------
 // Vues : fichiers HTML + PHP dans app/views/ (moteur intégré à Flight)
 // ---------------------------------------------------------------------------
-$view = ViewFactory::configure($app->view(), $config->baseUrl(), $nonce, $config->env());
+$traducteur = new Traducteur($projectRoot . $ds . 'app' . $ds . 'lang');
+$view = ViewFactory::configure($app->view(), $config->baseUrl(), $nonce, $config->env(), $traducteur);
 
 // ---------------------------------------------------------------------------
 // Session (flightphp/session)
@@ -121,12 +123,17 @@ if ($db instanceof SimplePdo) {
 
 // $app->render('auth/login', $data) affiche app/views/auth/login.php.
 // Variables ajoutées à chaque affichage (utilisées par layout/header.php) :
-// jeton CSRF, utilisateur connecté et messages de retour (besoin 10).
-$app->map('render', function (string $template, array $data = []) use ($app, $view, $csrf, $auth, $flash) {
+// jeton CSRF, utilisateur connecté, sa langue et messages de retour (besoin 10).
+$app->map('render', function (string $template, array $data = []) use ($app, $view, $csrf, $auth, $flash, $traducteur) {
+    $utilisateur = $auth instanceof Auth ? $auth->user() : null;
+    $traducteur->choisir($utilisateur === null ? 'fr' : $utilisateur->preferences()->langue);
+    // formulaires.js suit la redirection puis ouvre vraiment la page : le message attend cette 2e fois
+    $suiviParLeScript = $app->request()->method === 'GET' && $app->request()->getHeader('X-Envoi') === 'js';
     $view->set([
         'csrf_token' => $csrf->token(),
-        'current_user' => $auth instanceof Auth ? $auth->user() : null,
-        'messages_flash' => $flash->lire(),
+        'current_user' => $utilisateur,
+        'langue' => $traducteur->langue(),
+        'messages_flash' => $suiviParLeScript ? [] : $flash->lire(),
     ]);
     $app->response()->write($view->fetch($template, $data));
 });

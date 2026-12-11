@@ -140,8 +140,8 @@ class ProfilTest extends AuthTestCase
         $this->auth->logout();
         $relu = new User($this->db);
         $relu->findByEmail('alice@example.com');
-        $this->assertSame('mg', $relu->langue);
-        $this->assertSame(0, (int) $relu->notifications, 'case non cochée = pas de notifications');
+        $this->assertSame('mg', $relu->preferences()->langue);
+        $this->assertFalse($relu->preferences()->veutDesNotifications(), 'case non cochée = pas de notifications');
     }
 
     public function testUnknownLanguageIsRefused(): void
@@ -151,7 +151,21 @@ class ProfilTest extends AuthTestCase
         $this->compte()->modifierPreferences();
 
         $this->assertSame(422, $this->response->status());
-        $this->assertSame('fr', $this->colonne('langue'));
+        $this->assertSame('fr', $this->alice->preferences()->langue);
+        $this->assertTrue($this->alice->preferences()->veutDesNotifications(), 'activées par défaut');
+    }
+
+    public function testPreferencesOfSomeoneElseAreNotChanged(): void
+    {
+        $bob = $this->createUser('bob@example.com');
+        $this->post(['langue' => 'en', 'user_id' => (string) $bob->id]);
+        $this->compte()->modifierPreferences();
+        $this->post(['langue' => 'mg']);
+        $this->compte()->modifierPreferences();
+
+        $this->assertSame('fr', $bob->preferences()->langue);
+        $this->assertSame('mg', $this->alice->preferences()->langue, 'deuxième choix : même ligne modifiée');
+        $this->assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM preference_utilisateur WHERE user_id = ?', [$this->alice->id]));
     }
 
     public function testSuccessMessageIsShownOnTheNextPage(): void

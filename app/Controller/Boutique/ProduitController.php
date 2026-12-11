@@ -166,17 +166,7 @@ class ProduitController extends BaseController
     /** GET /admin/corbeille */
     public function corbeille(): void
     {
-        $produitModel = new Produit($this->db);
-        $total = $produitModel->compterCorbeille();
-        $nombreDePages = $this->nombreDePages($total, self::CORBEILLE_PAR_PAGE);
-        $page = $this->pageDemandee($nombreDePages);
-
-        $this->app->render('admin/corbeille', [
-            'produits' => $produitModel->listerCorbeille(($page - 1) * self::CORBEILLE_PAR_PAGE, self::CORBEILLE_PAR_PAGE),
-            'total' => $total,
-            'page' => $page,
-            'nombreDePages' => $nombreDePages,
-        ]);
+        $this->afficherCorbeille('', 200);
     }
 
     /** POST /admin/produits/@id/restaurer */
@@ -186,6 +176,13 @@ class ProduitController extends BaseController
         $produit = new Produit($this->db);
         if ($admin === null || !$produit->trouverSupprime((int) $id)) {
             $this->notFound('Ce produit n\'existe pas dans la corbeille.');
+            return;
+        }
+
+        // Pendant ce temps, un autre produit a pu prendre le même nom
+        if ((new Produit($this->db))->nomExiste($produit->nom, $produit->id)) {
+            $this->afficherCorbeille('Un autre produit s\'appelle déjà « ' . $produit->nom
+                . ' » : renommez-le avant de restaurer celui-ci.', 409);
             return;
         }
 
@@ -206,13 +203,7 @@ class ProduitController extends BaseController
         }
 
         if ($produit->estDejaCommande()) {
-            $this->renderWithStatus('admin/corbeille', [
-                'produits' => (new Produit($this->db))->listerCorbeille(0, self::CORBEILLE_PAR_PAGE),
-                'total' => (new Produit($this->db))->compterCorbeille(),
-                'page' => 1,
-                'nombreDePages' => 1,
-                'erreur' => 'Ce produit figure dans des commandes : il ne peut pas être supprimé définitivement.',
-            ], 409);
+            $this->afficherCorbeille('Ce produit figure dans des commandes : il ne peut pas être supprimé définitivement.', 409);
             return;
         }
 
@@ -274,6 +265,22 @@ class ProduitController extends BaseController
             'filtres' => $filtres,
             'categories' => (new Categorie($this->db))->lister(),
         ]);
+    }
+
+    private function afficherCorbeille(string $erreur, int $status): void
+    {
+        $produitModel = new Produit($this->db);
+        $total = $produitModel->compterCorbeille();
+        $nombreDePages = $this->nombreDePages($total, self::CORBEILLE_PAR_PAGE);
+        $page = $this->pageDemandee($nombreDePages);
+
+        $this->renderWithStatus('admin/corbeille', [
+            'produits' => $produitModel->listerCorbeille(($page - 1) * self::CORBEILLE_PAR_PAGE, self::CORBEILLE_PAR_PAGE),
+            'total' => $total,
+            'page' => $page,
+            'nombreDePages' => $nombreDePages,
+            'erreur' => $erreur,
+        ], $status);
     }
 
     private function afficherFiche(int $id, array $erreurs, string $quantite, int $status): void
