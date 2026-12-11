@@ -9,6 +9,7 @@ use App\Model\Auth\User;
 use App\Utils\Auth;
 use App\Utils\AuthValidator;
 use App\Utils\Flash;
+use App\Utils\LiensCompte;
 use flight\database\SimplePdo;
 use flight\Engine;
 use PDOException;
@@ -19,13 +20,15 @@ class RegisterController extends BaseController
     private SimplePdo $db;
     private Auth $auth;
     private Flash $flash;
+    private LiensCompte $liens;
 
-    public function __construct(Engine $app, SimplePdo $db, Auth $auth, Flash $flash)
+    public function __construct(Engine $app, SimplePdo $db, Auth $auth, Flash $flash, LiensCompte $liens)
     {
         parent::__construct($app);
         $this->db = $db;
         $this->auth = $auth;
         $this->flash = $flash;
+        $this->liens = $liens;
     }
 
     public function show(): void
@@ -58,8 +61,9 @@ class RegisterController extends BaseController
             return;
         }
 
+        $this->liens->verification($user, $user->email);
         $this->auth->login($user);
-        $this->flash->succes('Votre compte est créé. Bienvenue !');
+        $this->flash->succes('Votre compte est créé. Bienvenue ! Un lien de vérification a été envoyé à ' . $user->email . '.');
         $this->app->redirect('/');
     }
 

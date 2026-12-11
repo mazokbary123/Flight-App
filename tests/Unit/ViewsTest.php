@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use App\Model\Auth\User;
 use App\Model\Boutique\Categorie;
 use App\Model\Boutique\Commande;
+use App\Model\Boutique\JournalAction;
 use App\Model\Boutique\PanierLigne;
 use App\Model\Boutique\Produit;
 use App\Utils\ViewFactory;
@@ -76,12 +77,57 @@ class ViewsTest extends TestCase
         $this->assertStringContainsString('id="password-hint"', $html, 'Aide affichée quand il n\'y a pas d\'erreur');
     }
 
-    public function testForgotPasswordHasNewPasswordFields(): void
+    public function testForgotPasswordAsksOnlyForTheAddress(): void
     {
-        $html = $this->render('auth/forgot_password', ['errors' => [], 'old' => ['email' => '']]);
-
+        $html = $this->render('auth/forgot_password', ['errors' => [], 'old' => ['email' => self::XSS]]);
         $this->assertStringContainsString('action="/forgot-password"', $html);
+        $this->assertStringNotContainsString('type="password"', $html);
+
+        $html = $this->render('auth/reset_password', ['errors' => [], 'jeton' => self::XSS]);
+        $this->assertStringContainsString('action="/reset-password"', $html);
         $this->assertStringContainsString('name="password_confirmation"', $html);
+        $this->assertStringContainsString('name="jeton"', $html);
+    }
+
+    public function testUnverifiedClientIsTold(): void
+    {
+        $client = $this->client();
+        $this->view->set(['current_user' => $client]);
+        $data = ['user' => $client, 'erreurs' => [], 'saisie' => ['nom' => '', 'email' => $client->email]];
+
+        $html = $this->render('account/index', $data);
+        $this->assertStringContainsString('Adresse non vérifiée', $html);
+        $this->assertStringContainsString('action="/account/renvoyer-lien"', $html);
+        $this->assertStringContainsString('class="alert-info"', $html);
+
+        $client->confirmerEmail($client->email);
+        $html = $this->render('account/index', $data);
+        $this->assertStringContainsString('Adresse vérifiée', $html);
+        $this->assertStringNotContainsString('renvoyer-lien', $html);
+        $this->assertStringNotContainsString('class="alert-info"', $html);
+
+        $client->demanderNouvelEmail('nouvelle@example.com');
+        $html = $this->render('account/index', $data);
+        $this->assertStringContainsString('nouvelle@example.com', $html);
+        $this->assertStringContainsString('Votre adresse actuelle reste utilisée', $html);
+    }
+
+    public function testJournal(): void
+    {
+        $admin = $this->admin();
+        $this->view->set(['current_user' => $admin]);
+        $filtres = ['action' => 'suppression', 'q' => self::XSS, 'du' => '', 'au' => ''];
+        $vide = $this->render('admin/journal', ['lignes' => [], 'total' => 0, 'page' => 1, 'nombreDePages' => 1, 'filtres' => $filtres]);
+        $this->assertStringContainsString('Aucune action à afficher.', $vide);
+        $this->assertStringContainsString('href="/admin/journal">Journal</a>', $vide);
+
+        $journal = new JournalAction($this->db);
+        $journal->enregistrer('produit', 1, 'suppression', $admin->id, self::XSS);
+        $journal->connexionEchouee('bob@example.com', '10.0.0.1');
+        $tout = ['action' => '', 'q' => '', 'du' => '', 'au' => ''];
+        $html = $this->render('admin/journal', ['lignes' => $journal->lister($tout, 0, 20), 'total' => 2, 'page' => 1, 'nombreDePages' => 1, 'filtres' => $filtres]);
+        $this->assertStringContainsString('Suppression (corbeille)', $html);
+        $this->assertStringContainsString('IP 10.0.0.1', $html);
     }
 
     public function testAccountAndHeaderForLoggedInUser(): void

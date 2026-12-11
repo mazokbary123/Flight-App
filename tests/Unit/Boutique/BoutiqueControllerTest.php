@@ -6,6 +6,7 @@ namespace Tests\Unit\Boutique;
 
 use App\Controller\Auth\UtilisateurController;
 use App\Controller\Boutique\CommandeController;
+use App\Controller\Boutique\JournalController;
 use App\Controller\Boutique\ProduitController;
 use App\Controller\Boutique\TableauBordController;
 use App\Middleware\AdminMiddleware;
@@ -13,6 +14,8 @@ use App\Middleware\AuthMiddleware;
 use App\Middleware\ClientMiddleware;
 use App\Model\Auth\User;
 use App\Model\Boutique\Commande;
+use App\Model\Boutique\CommandeException;
+use App\Model\Boutique\JournalAction;
 use App\Model\Boutique\PanierLigne;
 use App\Utils\Config;
 use flight\Engine;
@@ -149,6 +152,102 @@ class BoutiqueControllerTest extends AuthTestCase
         (new UtilisateurController($this->app, $this->db, $this->auth, $this->flash))->changerRole((string) $client->id);
 
         $this->assertSame('admin', $this->db->fetchField('SELECT role FROM user WHERE id = ?', [$client->id]));
+    }
+
+    // ===================== Journal des actions sensibles =====================
+
+    public function testRoleChangeIsLoggedOnlyWhenTheRoleChanges(): void
+    {
+        $this->connecter('admin@gmail.com');
+        $client = $this->createUser('client@example.com');
+        $controller = new UtilisateurController($this->app, $this->db, $this->auth, $this->flash);
+
+        $this->post(['role' => 'client']);
+        $controller->changerRole((string) $client->id);
+        $this->post(['role' => 'gestionnaire']);
+        $controller->changerRole((string) $client->id);
+
+        $lignes = $this->db->fetchAll("SELECT * FROM journal_action WHERE action = 'changement_role'");
+        $this->assertCount(1, $lignes);
+        $this->assertSame('admin@gmail.com', $lignes[0]['email']);
+        $this->assertSame('client@example.com : Client → Gestionnaire', $lignes[0]['detail']);
+    }
+
+    public function testFailedLoginIsLoggedWithoutAnyPassword(): void
+    {
+        $this->auth->attempt('Alice@Example.com', 'mot-de-passe-secret', '10.0.0.1');
+        // Mot de passe tapé par erreur dans le champ e-mail
+        $this->auth->attempt('mot-de-passe-secret', 'x', '10.0.0.1');
+
+        $lignes = $this->db->fetchAll('SELECT * FROM journal_action ORDER BY id');
+        $this->assertCount(2, $lignes);
+        $this->assertSame('alice@example.com', $lignes[0]['email']);
+        $this->assertSame('10.0.0.1', $lignes[0]['adresse_ip']);
+        $this->assertStringNotContainsString('mot-de-passe-secret', (string) json_encode($lignes));
+    }
+
+    public function testJournalFiltersAndPages(): void
+    {
+        $admin = $this->connecter('admin@gmail.com');
+        $journal = new JournalAction($this->db);
+        for ($i = 1; $i <= 21; $i++) {
+            $journal->enregistrer('produit', $i, 'suppression', $admin->id, 'Produit ' . $i);
+        }
+        $journal->connexionEchouee('bob@example.com', '10.0.0.1');
+        $this->db->runQuery("UPDATE journal_action SET cree_le = '2026-01-15 10:00:00' WHERE action = 'connexion_echouee'");
+
+        $resultats = [];
+        $this->app->method('render')->willReturnCallback(static function (string $vue, array $data) use (&$resultats): void {
+            $resultats[] = [$data['total'], count($data['lignes'])];
+        });
+        $requetes = [
+            [], ['page' => '2'], ['action' => 'connexion_echouee'], ['q' => 'bob'],
+            ['du' => '2026-01-15', 'au' => '2026-01-15'], ['au' => '2026-01-14'], ['action' => 'inconnue'],
+        ];
+        foreach ($requetes as $requete) {
+            $this->request->query = new Collection($requete);
+            (new JournalController($this->app, $this->db))->liste();
+        }
+
+        $this->assertSame([[22, 20], [22, 2], [1, 1], [1, 1], [1, 1], [0, 0], [22, 20]], $resultats);
+    }
+
+    // ===================== Historique des statuts =====================
+
+    public function testHistoryKeepsOldAndNewStatus(): void
+    {
+        $admin = $this->connecter('admin@gmail.com');
+        $commande = new Commande($this->db);
+        $commande->trouverPour($this->commandeDe($this->createUser('alice@example.com')), $admin);
+        $commande->changerStatut('expediee', $admin->id);
+
+        $lignes = $this->db->fetchAll('SELECT ancien_statut, statut FROM commande_historique ORDER BY id');
+        $this->assertNull($lignes[0]['ancien_statut']);
+        $this->assertSame('en_attente', $lignes[0]['statut']);
+        $this->assertSame('en_attente', $lignes[1]['ancien_statut']);
+        $this->assertSame('expediee', $lignes[1]['statut']);
+    }
+
+    public function testTwoChangesAtTheSameTimeCountOnlyOnce(): void
+    {
+        $admin = $this->connecter('admin@gmail.com');
+        $id = $this->commandeDe($this->createUser('alice@example.com'));
+        $stock = (int) $this->db->fetchField('SELECT stock FROM produit WHERE id = 1');
+
+        // Deux pages ouvertes sur la même commande « En attente »
+        $page1 = new Commande($this->db);
+        $page1->trouverPour($id, $admin);
+        $page2 = new Commande($this->db);
+        $page2->trouverPour($id, $admin);
+        $page1->changerStatut('annulee', $admin->id);
+        try {
+            $page2->changerStatut('annulee', $admin->id);
+            $this->fail('la deuxième annulation doit être refusée');
+        } catch (CommandeException $exception) {
+            $this->assertStringContainsString('vient d\'être changé', $exception->getMessage());
+        }
+
+        $this->assertSame($stock + 1, (int) $this->db->fetchField('SELECT stock FROM produit WHERE id = 1'), 'stock rendu une seule fois');
     }
 
     // ===================== Rôle gestionnaire =====================

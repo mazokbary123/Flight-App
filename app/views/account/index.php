@@ -14,7 +14,16 @@ require __DIR__ . '/../layout/header.php';
     <?php endif; ?>
 
     <div class="card">
-        <p><?= $e($user->email) ?></p>
+        <p><?= $e($user->email) ?>
+            <span class="badge"><?= $user->emailVerifie() ? 'Adresse vérifiée' : 'Adresse non vérifiée' ?></span></p>
+        <?php if ($user->adresseAVerifier() !== null): ?>
+            <p class="muted">Un lien de confirmation a été envoyé à <strong><?= $e($user->adresseAVerifier()) ?></strong>.
+                <?php if ($user->email_en_attente !== null): ?>Votre adresse actuelle reste utilisée jusqu'à la confirmation.<?php endif; ?></p>
+            <form class="inline" method="post" action="<?= $e($url('account/renvoyer-lien')) ?>" data-once>
+                <input type="hidden" name="_csrf" value="<?= $e($csrf_token) ?>">
+                <button type="submit" class="button secondary">Renvoyer le lien</button>
+            </form>
+        <?php endif; ?>
         <p>Rôle : <span class="badge"><?= $e(User::ROLES[$user->role] ?? $user->role) ?></span>
             <span class="muted">(seul un administrateur peut le changer)</span></p>
         <p class="muted">Membre depuis le <?= $e(date('d/m/Y', (int) strtotime($user->cree_le))) ?></p>
@@ -37,7 +46,7 @@ require __DIR__ . '/../layout/header.php';
             <?php $this->render('auth/_field', [
                 'name' => 'mot_de_passe', 'label' => 'Mot de passe actuel', 'type' => 'password',
                 'error' => $erreurs['mot_de_passe'] ?? null,
-                'hint' => 'Obligatoire seulement si vous changez d\'adresse e-mail.',
+                'hint' => 'Obligatoire seulement si vous changez d\'adresse e-mail (un lien de confirmation sera envoyé).',
                 'attrs' => 'autocomplete="current-password"',
             ]) ?>
             <div class="actions">

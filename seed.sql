@@ -79,3 +79,13 @@ INSERT INTO commande_historique (commande_id, statut, auteur_id, cree_le) VALUES
     (2, 'en_attente', (SELECT id FROM user WHERE email = 'client@gmail.com'), datetime('now', '-3 days')),
     (2, 'expediee', (SELECT id FROM user WHERE email = 'admin@gmail.com'), datetime('now', '-2 days')),
     (3, 'en_attente', (SELECT id FROM user WHERE email = 'client@gmail.com'), datetime('now'));
+
+-- Comptes de test : adresses déjà vérifiées
+UPDATE user SET email_verifie_le = cree_le;
+
+-- Ancien statut de chaque changement (NULL à la création de la commande)
+UPDATE commande_historique SET ancien_statut = (
+    SELECT avant.statut FROM commande_historique AS avant
+    WHERE avant.commande_id = commande_historique.commande_id AND avant.id < commande_historique.id
+    ORDER BY avant.id DESC LIMIT 1
+);

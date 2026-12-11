@@ -56,6 +56,21 @@ abstract class BaseController
         return $values;
     }
 
+    /** Une date « du » ou « au » mal écrite (« 2026-13-45 », « abc ») est ignorée. */
+    protected function sansDatesInvalides(array $filtres): array
+    {
+        foreach (['du', 'au'] as $cle) {
+            $morceaux = explode('-', $filtres[$cle]);
+            $valide = preg_match('/^\d{4}-\d{2}-\d{2}$/', $filtres[$cle]) === 1
+                && checkdate((int) $morceaux[1], (int) $morceaux[2], (int) $morceaux[0]);
+            if (!$valide) {
+                $filtres[$cle] = '';
+            }
+        }
+
+        return $filtres;
+    }
+
     // ===================== PAGINATION =====================
 
     protected function nombreDePages(int $total, int $parPage): int

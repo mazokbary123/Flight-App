@@ -17,7 +17,8 @@ erDiagram
     user ||--o{ panier_ligne : "a dans son panier"
     user ||--o{ commande : "passe"
     user ||--o{ commande_historique : "change le statut"
-    user ||--o{ journal_action : "supprime / restaure"
+    user ||--o{ journal_action : "fait une action sensible"
+    user ||--o{ jeton_compte : "reçoit un lien"
     categorie ||--o{ produit : "contient"
     produit ||--o{ panier_ligne : "est dans"
     produit ||--o{ commande_ligne : "est commandé dans"
@@ -32,6 +33,24 @@ erDiagram
         text nom
         text langue "fr, mg ou en"
         int notifications "0 ou 1"
+        text email_verifie_le "NULL = adresse pas vérifiée"
+        text email_en_attente "nouvelle adresse à confirmer"
+        text cree_le
+    }
+    jeton_compte {
+        int id PK
+        int user_id FK
+        text type "mot_de_passe ou email"
+        text jeton_hash UK "hash, jamais le jeton"
+        text email
+        text expire_le
+        text utilise_le "NULL = pas encore utilisé"
+        text cree_le
+    }
+    demande_lien {
+        int id PK
+        text email
+        text adresse_ip
         text cree_le
     }
     categorie {
@@ -73,6 +92,7 @@ erDiagram
     commande_historique {
         int id PK
         int commande_id FK
+        text ancien_statut "NULL à la création"
         text statut
         int auteur_id FK
         text cree_le
@@ -81,8 +101,10 @@ erDiagram
         int id PK
         text table_cible
         int ligne_id
-        text action "suppression, restauration, suppression_definitive"
-        int auteur_id FK
+        text action "connexion_echouee, suppression, changement_role..."
+        int auteur_id FK "NULL si personne n'est connecté"
+        text email "adresse de l'auteur à ce moment"
+        text adresse_ip "connexion échouée seulement"
         text detail
         text cree_le
     }
@@ -109,4 +131,4 @@ GitHub et VS Code (avec l'aperçu Markdown) dessinent ce schéma.
 | Les lignes de panier, de commande et l'historique partent avec leur parent | `ON DELETE CASCADE` |
 | Rôle, langue, statut : seulement des valeurs connues | contraintes `CHECK` |
 
-`tentative_connexion` n'est liée à aucune table : elle compte les échecs de connexion par e-mail et par adresse IP (blocage après 5 échecs en 15 minutes). La table `posts` vient du squelette FlightPHP et n'est pas utilisée par la boutique.
+`demande_lien` n'est liée à aucune table : elle limite les demandes de lien, même pour une adresse inconnue. `tentative_connexion` non plus : elle compte les échecs de connexion par e-mail et par adresse IP (blocage après 5 échecs en 15 minutes). La table `posts` vient du squelette FlightPHP et n'est pas utilisée par la boutique.

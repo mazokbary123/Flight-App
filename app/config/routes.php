@@ -13,8 +13,10 @@ use App\Controller\Auth\LoginController;
 use App\Controller\Auth\PasswordResetController;
 use App\Controller\Auth\RegisterController;
 use App\Controller\Auth\UtilisateurController;
+use App\Controller\Auth\VerificationEmailController;
 use App\Controller\Boutique\AccueilController;
 use App\Controller\Boutique\CommandeController;
+use App\Controller\Boutique\JournalController;
 use App\Controller\Boutique\PanierController;
 use App\Controller\Boutique\ProduitController;
 use App\Controller\Boutique\TableauBordController;
@@ -23,6 +25,7 @@ use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\ClientMiddleware;
 use App\Middleware\CsrfMiddleware;
+use App\Middleware\EmailVerifieMiddleware;
 use App\Middleware\GuestMiddleware;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Utils\DatabaseFactory;
@@ -45,8 +48,13 @@ $router->group('', function (Router $router) use ($config) {
             $router->get('/login', [LoginController::class, 'show']);
             $router->post('/login', [LoginController::class, 'store']);
             $router->get('/forgot-password', [PasswordResetController::class, 'show']);
-            $router->post('/forgot-password', [PasswordResetController::class, 'reset']);
+            $router->post('/forgot-password', [PasswordResetController::class, 'demander']);
+            $router->get('/reset-password', [PasswordResetController::class, 'formulaire']);
+            $router->post('/reset-password', [PasswordResetController::class, 'reinitialiser']);
         }, [GuestMiddleware::class]);
+
+        // Lien reçu par e-mail : marche connecté ou non
+        $router->get('/verifier-email', [VerificationEmailController::class, 'verifier']);
 
         // ---------- Utilisateurs CONNECTÉS (client, gestionnaire ou admin) ----------
         $router->group('', function (Router $router) {
@@ -55,6 +63,7 @@ $router->group('', function (Router $router) use ($config) {
             $router->post('/account/profil', [AccountController::class, 'modifierProfil']);
             $router->post('/account/mot-de-passe', [AccountController::class, 'modifierMotDePasse']);
             $router->post('/account/preferences', [AccountController::class, 'modifierPreferences']);
+            $router->post('/account/renvoyer-lien', [VerificationEmailController::class, 'renvoyer']);
             $router->post('/logout', [LoginController::class, 'logout']);
 
             // Produits
@@ -74,9 +83,12 @@ $router->group('', function (Router $router) use ($config) {
                 $router->post('/panier/@id:[0-9]+', [PanierController::class, 'modifierQuantite']);
                 $router->post('/panier/@id:[0-9]+/retirer', [PanierController::class, 'retirer']);
 
-                // Passer et annuler une commande
-                $router->get('/commande', [CommandeController::class, 'formulaire']);
-                $router->post('/commande', [CommandeController::class, 'valider']);
+                // Passer une commande : adresse e-mail vérifiée obligatoire
+                $router->group('', function (Router $router) {
+                    $router->get('/commande', [CommandeController::class, 'formulaire']);
+                    $router->post('/commande', [CommandeController::class, 'valider']);
+                }, [EmailVerifieMiddleware::class]);
+
                 $router->post('/commandes/@id:[0-9]+/annuler', [CommandeController::class, 'annuler']);
             }, [ClientMiddleware::class]);
 
@@ -105,6 +117,9 @@ $router->group('', function (Router $router) use ($config) {
                 // Autorisations (rôles)
                 $router->get('/utilisateurs', [UtilisateurController::class, 'liste']);
                 $router->post('/utilisateurs/@id:[0-9]+/role', [UtilisateurController::class, 'changerRole']);
+
+                // Journal des actions sensibles
+                $router->get('/journal', [JournalController::class, 'liste']);
             }, [AdminMiddleware::class]);
 
             // ---------- API JSON (mêmes protections que les pages) ----------

@@ -3,7 +3,7 @@
 Ce document explique le **Besoin 1 : Authentification**, avec de vraies données relevées en faisant tourner l'application.
 Pour installer et lancer le projet, voir le [README](../README.md).
 
-> Le projet ne contient que des **données de test** : pas de vérification d'e-mail, et « mot de passe oublié » change le mot de passe directement, sans lien par e-mail.
+> Les e-mails sont **simulés** : ils sont écrits dans `app/log/emails.log`.
 
 ---
 
@@ -22,19 +22,25 @@ Pour installer et lancer le projet, voir le [README](../README.md).
 |---------|---------|------|
 | `app/Model/Auth/` | `User.php` | un compte : e-mail + hash du mot de passe |
 | | `LoginAttempt.php` | historique des tentatives, pour bloquer les attaques |
+| | `JetonCompte.php` | jetons des liens envoyés par e-mail (hachés, avec une date d'expiration) |
+| | `DemandeLien.php` | limite le nombre de demandes de lien |
 | `app/Utils/` | `Jwt.php` | **fabriquer et vérifier un JWT** (signature HS256) |
 | | `AuthCookie.php` | lire / écrire / effacer le cookie `auth_token` |
 | | `Auth.php` | connecter, déconnecter, savoir qui est connecté |
 | | `AuthValidator.php` | vérifier l'e-mail et le mot de passe saisis |
 | | `Csrf.php` | jeton caché des formulaires |
+| | `LiensCompte.php` | crée un lien et l'envoie par e-mail |
+| | `EmailSimule.php` | écrit l'e-mail dans `app/log/emails.log` |
 | | `Token.php` | jeton aléatoire (CSRF) et heure UTC |
 | `app/Controller/Auth/` | `RegisterController.php` | inscription |
 | | `LoginController.php` | connexion, déconnexion |
 | | `PasswordResetController.php` | mot de passe oublié |
+| | `VerificationEmailController.php` | vérification de l'adresse e-mail |
 | | `AccountController.php` | page « Mon compte » |
 | `app/Middleware/` | `CsrfMiddleware.php` | refuse un formulaire sans jeton CSRF valide (403) |
 | | `AuthMiddleware.php` | page réservée aux connectés, sinon renvoi vers `/login` |
-| | `GuestMiddleware.php` | `/login`, `/register`, `/forgot-password` réservés aux non-connectés |
+| | `GuestMiddleware.php` | `/login`, `/register`, `/forgot-password`, `/reset-password` réservés aux non-connectés |
+| | `EmailVerifieMiddleware.php` | passer une commande demande une adresse vérifiée |
 | `app/views/auth/` | `*.php` | les formulaires (HTML + un peu de PHP) |
 
 Ordre d'exécution pour chaque requête : **route → middlewares → contrôleur → modèles → vue**.
@@ -163,26 +169,29 @@ Set-Cookie: auth_token=deleted; expires=Thu, 01 Jan 1970 …    (le navigateur s
 
 Limite à connaître : un JWT n'est enregistré nulle part côté serveur, donc on ne peut pas « l'annuler ». Si quelqu'un avait **copié** le JWT avant la déconnexion, ce JWT resterait valable jusqu'à son `exp`. Le cookie `HttpOnly` (illisible par JavaScript) limite ce risque.
 
-### 4.5 Mot de passe oublié : `POST /forgot-password`
+### 4.5 Mot de passe oublié
 
-Version **simple**, adaptée aux données de test : un seul formulaire, sans e-mail ni lien.
-
-Envoyé : `email=alice@example.com`, `password=nouveau-456`, `password_confirmation=nouveau-456`
-
-Code : `PasswordResetController::reset()`
+Code : `PasswordResetController`
 
 ```
-1. AuthValidator          e-mail valide, nouveau mot de passe ≥ 8 caractères, confirmation identique
-2. User::findByEmail()    le compte existe ?   non → 422 « Aucun compte n'existe avec cette adresse. »
-3. User::changePassword() nouveau hash
-4. redirect('/login')     retour à la page de connexion
+1. POST /forgot-password           e-mail seulement
+     trop de demandes ?            oui → 429 « Trop de demandes. Réessayez dans une heure. »
+     le compte existe ?            oui → un lien est envoyé (non → rien)
+     message affiché               le même dans les deux cas
+2. GET /reset-password?jeton=...   le jeton est bon ?   non → 410 « Ce lien a expiré ou a déjà été utilisé. »
+3. POST /reset-password            nouveau mot de passe ; le jeton est marqué « utilisé »
 ```
 
-```
-user   mot_de_passe_hash : $2y$10$5ErL… → $2y$10$lEOm…
-```
+- Le jeton fait 32 octets aléatoires. La base ne garde que son hash **SHA-256** (`jeton_compte.jeton_hash`) : voler la base ne donne pas les liens.
+- Un nouveau lien annule l'ancien.
 
-> **À ne jamais faire avec de vrais utilisateurs** : ici, n'importe qui connaissant une adresse peut changer son mot de passe. Un vrai site envoie un lien secret par e-mail pour prouver que la personne possède bien l'adresse.
+### 4.6 Vérification de l'adresse e-mail
+
+Code : `VerificationEmailController`, `EmailVerifieMiddleware`
+
+- À l'inscription, un lien est envoyé. Tant qu'il n'est pas ouvert, `user.email_verifie_le` vaut `NULL` : on peut remplir son panier, mais pas commander.
+- Changement d'adresse : la nouvelle attend dans `user.email_en_attente`. L'ancienne reste utilisée jusqu'à l'ouverture du lien.
+- Les comptes créés avant cette fonction sont considérés comme vérifiés.
 
 ---
 
@@ -194,6 +203,9 @@ Toutes les durées sont en **secondes**, écrites sous forme de calcul pour rest
 |------|--------|----|
 | Connexion (JWT + cookie) | `8 * 60 * 60` = 8 h | `Auth::TTL` |
 | Fenêtre de blocage | 900 s = 15 min | `LoginAttempt::WINDOW_SECONDS` |
+| Lien « mot de passe oublié » | `30 * 60` = 30 min | `JetonCompte::DUREES` |
+| Lien de vérification de l'e-mail | `24 * 60 * 60` = 24 h | `JetonCompte::DUREES` |
+| Limite de demandes de lien | 3 par adresse (10 par IP) en 1 h | `DemandeLien` |
 
 **Comment ça expire :**
 

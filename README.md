@@ -3,8 +3,13 @@
 Application web en PHP construite avec [Flight PHP](https://docs.flightphp.com) (projet ITU S5).
 Ce document explique comment lancer le projet sur votre machine et comment il est organisé.
 
-Fonctionnalité en place : **Besoin 1 : Authentification** (inscription, connexion par **JWT**, déconnexion, mot de passe oublié).
-Le projet ne manipule que des données de test : pas de vérification d'e-mail, et « mot de passe oublié » change le mot de passe directement (aucun e-mail envoyé).
+Fonctionnalités en place :
+
+- **Compte** : inscription, connexion par **JWT**, mot de passe oublié, vérification de l'adresse e-mail, profil.
+- **Boutique** : catalogue, panier, commandes, corbeille, tableau de bord, 3 rôles (client, gestionnaire, admin).
+- **Sécurité** : journal des actions sensibles (`/admin/journal`), historique des statuts de commande.
+
+Les **e-mails sont simulés** : le site les écrit dans le fichier `app/log/emails.log`. Ouvrez ce fichier pour trouver le lien de vérification ou de mot de passe oublié.
 
 ---
 
@@ -79,8 +84,9 @@ Puis ouvrez **http://localhost:8000**.
 | Accueil (renvoie vers la connexion, ou vers « Mon compte » si déjà connecté) | http://localhost:8000/ |
 | Inscription | http://localhost:8000/register |
 | Connexion | http://localhost:8000/login |
-| Mot de passe oublié (e-mail + nouveau mot de passe) | http://localhost:8000/forgot-password |
+| Mot de passe oublié (le lien arrive dans `app/log/emails.log`) | http://localhost:8000/forgot-password |
 | Mon compte (connecté uniquement) | http://localhost:8000/account |
+| Journal des actions (admin) | http://localhost:8000/admin/journal |
 
 ### Arrêter le serveur
 
@@ -123,7 +129,7 @@ Flight-App/
 ├── .env                      configuration locale (non versionnée)
 ├── schema.sql                structure de la base (tables, index), sans données
 ├── seed.sql                  données de test (comptes, catégories, produits, commandes)
-├── base.sql                  ancien fichier unique (schéma + données)
+├── base.sql                  ancien fichier unique, plus à jour : utilisez schema.sql et seed.sql
 ├── migrations/               fichiers SQL appliqués par « php runway migrate »
 ├── public/index.php          point d'entrée du site
 ├── app/
@@ -182,7 +188,9 @@ sqlite3 ecommerce.sqlite < seed.sql
 - Après **5 échecs** sur un e-mail (ou 20 depuis une même adresse IP) en 15 minutes, la connexion est bloquée temporairement.
 - Chaque formulaire contient un jeton CSRF.
 - Aucun secret n'est écrit dans le code : tout passe par `.env`.
-- « Mot de passe oublié » sans e-mail n'est acceptable **que** parce que les comptes sont des comptes de test.
+- « Mot de passe oublié » envoie un lien valable **30 minutes** et **une seule fois** ; le message est le même que le compte existe ou non ; 3 demandes par heure au maximum pour une adresse.
+- Il faut une adresse e-mail **vérifiée** pour passer une commande.
+- Les connexions échouées, suppressions, changements de rôle, de mot de passe et d'adresse sont notés dans un journal.
 
 Détails : [SECURITY.md](SECURITY.md).
 

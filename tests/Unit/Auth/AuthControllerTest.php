@@ -9,6 +9,7 @@ use App\Controller\Auth\PasswordResetController;
 use App\Controller\Auth\RegisterController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
+use App\Model\Auth\DemandeLien;
 use App\Model\Auth\User;
 use App\Utils\Config;
 use flight\Engine;
@@ -62,7 +63,7 @@ class AuthControllerTest extends AuthTestCase
 
     private function register(): RegisterController
     {
-        return new RegisterController($this->app, $this->db, $this->auth, $this->flash);
+        return new RegisterController($this->app, $this->db, $this->auth, $this->flash, $this->liens);
     }
 
     private function login(): LoginController
@@ -72,7 +73,7 @@ class AuthControllerTest extends AuthTestCase
 
     private function passwordReset(): PasswordResetController
     {
-        return new PasswordResetController($this->app, $this->db, $this->flash);
+        return new PasswordResetController($this->app, $this->db, $this->flash, $this->liens);
     }
 
     // ------------------------------------------------------------------
@@ -169,49 +170,117 @@ class AuthControllerTest extends AuthTestCase
     // Mot de passe oublié
     // ------------------------------------------------------------------
 
-    public function testForgotPasswordChangesPasswordDirectly(): void
+    private function lienOublie(): string
     {
-        $this->createUser();
-        $this->post(['email' => 'Alice@Example.com', 'password' => 'brand-new-1', 'password_confirmation' => 'brand-new-1']);
-        $this->app->expects($this->once())->method('redirect')->with('/login');
+        $this->post(['email' => 'Alice@Example.com']);
+        $this->passwordReset()->demander();
 
-        $this->passwordReset()->reset();
-
-        $this->assertTrue((new User($this->db))->authenticate('alice@example.com', 'brand-new-1'));
-        $this->assertFalse((new User($this->db))->authenticate('alice@example.com', 'secret-123'));
+        return $this->dernierJeton();
     }
 
-    public function testForgotPasswordRejectsUnknownEmail(): void
+    private function choisir(string $jeton, string $motDePasse): int
     {
-        $this->post(['email' => 'ghost@example.com', 'password' => 'brand-new-1', 'password_confirmation' => 'brand-new-1']);
-        $this->app->expects($this->never())->method('redirect');
-        $this->app->expects($this->once())->method('render')->with(
-            'auth/forgot_password',
-            $this->callback(static function (array $data): bool {
-                return $data['errors'] === ['email' => PasswordResetController::UNKNOWN_EMAIL]
-                    && $data['old']['email'] === 'ghost@example.com';
-            })
-        );
+        $this->post(['jeton' => $jeton, 'password' => $motDePasse, 'password_confirmation' => $motDePasse]);
+        $this->passwordReset()->reinitialiser();
 
-        $this->passwordReset()->reset();
+        $status = $this->response->status();
 
-        $this->assertSame(422, $this->response->status());
+        return is_int($status) ? $status : 0;
     }
 
-    public function testForgotPasswordValidatesNewPassword(): void
+    private function peutSeConnecter(string $motDePasse): bool
+    {
+        return (new User($this->db))->authenticate('alice@example.com', $motDePasse);
+    }
+
+    public function testForgotPasswordSendsALinkAndChangesNothingYet(): void
     {
         $this->createUser();
-        $this->post(['email' => 'alice@example.com', 'password' => 'short', 'password_confirmation' => 'short']);
-        $this->app->expects($this->once())->method('render')->with(
-            'auth/forgot_password',
-            $this->callback(static function (array $data): bool {
-                return isset($data['errors']['password']);
-            })
-        );
 
-        $this->passwordReset()->reset();
+        $jeton = $this->lienOublie();
 
-        $this->assertTrue((new User($this->db))->authenticate('alice@example.com', 'secret-123'), 'Mot de passe inchangé');
+        $this->assertNotSame('', $jeton);
+        $this->assertStringContainsString('À : alice@example.com', $this->emails());
+        $this->assertTrue($this->peutSeConnecter('secret-123'), 'mot de passe inchangé');
+        $this->assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM jeton_compte WHERE jeton_hash = ?', [$jeton]), 'jeton haché en base');
+    }
+
+    public function testForgotPasswordSaysTheSameForAnUnknownAddress(): void
+    {
+        $this->createUser();
+        $this->app->expects($this->exactly(2))->method('redirect')->with('/login');
+
+        $this->lienOublie();
+        $connue = $this->flash->lire();
+        $envoyes = $this->emails();
+        $this->post(['email' => 'ghost@example.com']);
+        $this->passwordReset()->demander();
+
+        $this->assertSame($connue, $this->flash->lire());
+        $this->assertSame($envoyes, $this->emails(), 'aucun e-mail pour une adresse inconnue');
+    }
+
+    public function testForgotPasswordIsLimitedForKnownAndUnknownAddresses(): void
+    {
+        $this->createUser();
+        foreach (['alice@example.com', 'ghost@example.com'] as $email) {
+            $this->response->status(200);
+            $this->post(['email' => $email]);
+            for ($i = 0; $i < DemandeLien::MAX_PAR_EMAIL; $i++) {
+                $this->passwordReset()->demander();
+            }
+            $this->assertSame(200, $this->response->status());
+
+            $this->passwordReset()->demander();
+            $this->assertSame(429, $this->response->status(), $email);
+        }
+        $this->assertSame(DemandeLien::MAX_PAR_EMAIL, substr_count($this->emails(), '?jeton='));
+    }
+
+    public function testResetLinkWorksOnlyOnce(): void
+    {
+        $this->createUser();
+        $jeton = $this->lienOublie();
+
+        $this->choisir($jeton, 'brand-new-1');
+        $this->assertTrue($this->peutSeConnecter('brand-new-1'));
+        $this->assertFalse($this->peutSeConnecter('secret-123'));
+
+        $this->assertSame(410, $this->choisir($jeton, 'brand-new-2'));
+        $this->assertTrue($this->peutSeConnecter('brand-new-1'));
+    }
+
+    public function testExpiredReplacedOrInventedLinkIsRefused(): void
+    {
+        $this->createUser();
+        $premier = $this->lienOublie();
+        $second = $this->lienOublie();
+
+        $this->assertSame(410, $this->choisir($premier, 'brand-new-1'), 'remplacé par le second');
+        $this->assertSame(410, $this->choisir('', 'brand-new-1'), 'vide');
+        $this->assertSame(410, $this->choisir('abc', 'brand-new-1'), 'inventé');
+
+        $this->db->runQuery("UPDATE jeton_compte SET expire_le = datetime('now', '-1 second')");
+        $this->assertSame(410, $this->choisir($second, 'brand-new-1'), 'expiré');
+        $this->assertTrue($this->peutSeConnecter('secret-123'));
+    }
+
+    public function testEmailLinkCannotChangeThePassword(): void
+    {
+        $alice = $this->createUser();
+        $this->liens->verification($alice, $alice->email);
+
+        $this->assertSame(410, $this->choisir($this->dernierJeton(), 'brand-new-1'));
+    }
+
+    public function testBadNewPasswordKeepsTheLinkUsable(): void
+    {
+        $this->createUser();
+        $jeton = $this->lienOublie();
+
+        $this->assertSame(422, $this->choisir($jeton, 'short'));
+        $this->choisir($jeton, 'brand-new-1');
+        $this->assertTrue($this->peutSeConnecter('brand-new-1'));
     }
 
     // ------------------------------------------------------------------

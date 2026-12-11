@@ -31,6 +31,7 @@ class ProfilTest extends AuthTestCase
 
         $this->request = new Request();
         $this->request->method = 'POST';
+        $this->request->ip = '10.0.0.1';
         $this->request->data = new Collection();
         $this->request->query = new Collection();
         $this->response = new Response();
@@ -53,7 +54,7 @@ class ProfilTest extends AuthTestCase
 
     private function compte(): AccountController
     {
-        return new AccountController($this->app, $this->auth, $this->flash);
+        return new AccountController($this->app, $this->db, $this->auth, $this->flash, $this->liens);
     }
 
     private function colonne(string $colonne): mixed
@@ -114,7 +115,9 @@ class ProfilTest extends AuthTestCase
         $this->post(['nom' => '', 'email' => ' Alice2@Example.com ', 'mot_de_passe' => 'secret-123']);
         $this->app->expects($this->once())->method('redirect')->with('/account');
         $this->compte()->modifierProfil();
-        $this->assertSame('alice2@example.com', $this->colonne('email'));
+        $this->assertSame('alice@example.com', $this->colonne('email'), 'ancienne adresse gardée jusqu\'à la confirmation');
+        $this->assertSame('alice2@example.com', $this->colonne('email_en_attente'));
+        $this->assertStringContainsString('À : alice2@example.com', $this->emails());
     }
 
     public function testRoleCannotBeChangedFromTheProfile(): void
