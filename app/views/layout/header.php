@@ -43,7 +43,8 @@
         .alert-error { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid #fecaca; border-radius: 6px; background: #fef2f2; }
         .alert-success { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid #bbf7d0; border-radius: 6px; background: #f0fdf4; }
         /* Icône en plus de la couleur : le message se comprend même sans voir les couleurs */
-        .alert-error::before { content: "⚠ "; }
+        .alert-info { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid #fde68a; border-radius: 6px; background: #fffbeb; }
+        .alert-error::before, .alert-info::before { content: "⚠ "; }
         .alert-success::before { content: "✓ "; }
 
         /* Formulaires */
@@ -156,6 +157,7 @@
                     <a href="<?= $e($url('admin/corbeille')) ?>">Corbeille</a>
                     <a href="<?= $e($url('admin/commandes')) ?>">Commandes</a>
                     <a href="<?= $e($url('admin/utilisateurs')) ?>">Autorisations</a>
+                    <a href="<?= $e($url('admin/journal')) ?>">Journal</a>
                 <?php elseif ($current_user->isGestionnaire()): ?>
                     <!-- Menu gestionnaire : consultation seulement -->
                     <a href="<?= $e($url('')) ?>">Accueil</a>
@@ -180,6 +182,10 @@
         </nav>
     </header>
     <main>
+        <?php if ($current_user !== null && $current_user->isClient() && !$current_user->emailVerifie()): ?>
+            <p class="alert-info">Votre adresse e-mail n'est pas encore vérifiée : ouvrez le lien reçu pour pouvoir commander.
+                <a href="<?= $e($url('account')) ?>">Renvoyer le lien</a></p>
+        <?php endif; ?>
         <?php // Besoin 10 : message de retour après une action (texte + icône, pas seulement une couleur) ?>
         <?php foreach ($messages_flash ?? [] as $messageFlash): ?>
             <?php if ($messageFlash['type'] === 'succes'): ?>

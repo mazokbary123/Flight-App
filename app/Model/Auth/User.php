@@ -61,6 +61,8 @@ class User extends BaseModel
         $this->setPassword($plainPassword);
         // Un nouveau compte est toujours « client » : le rôle ne vient jamais du formulaire
         $this->role = 'client';
+        $this->email_verifie_le = null;
+        $this->email_en_attente = null;
         $this->cree_le = Token::now();
         $this->insert();
 
@@ -129,10 +131,9 @@ class User extends BaseModel
     }
 
     /** Le rôle n'est jamais modifié ici : seul un administrateur le change (page Autorisations). */
-    public function modifierProfil(string $nom, string $email): void
+    public function modifierNom(string $nom): void
     {
         $this->nom = trim($nom);
-        $this->email = self::normalizeEmail($email);
         $this->update();
     }
 
@@ -141,6 +142,45 @@ class User extends BaseModel
         $this->langue = $langue;
         $this->notifications = $notifications ? 1 : 0;
         $this->update();
+    }
+
+    // ===================== VÉRIFICATION DE L'ADRESSE E-MAIL =====================
+
+    public function emailVerifie(): bool
+    {
+        return $this->email_verifie_le !== null;
+    }
+
+    /** L'adresse qui attend une confirmation, ou null s'il n'y en a pas. */
+    public function adresseAVerifier(): ?string
+    {
+        return $this->email_en_attente ?? ($this->emailVerifie() ? null : $this->email);
+    }
+
+    /** L'ancienne adresse reste utilisée jusqu'à la confirmation de la nouvelle. */
+    public function demanderNouvelEmail(string $email): void
+    {
+        $this->email_en_attente = self::normalizeEmail($email);
+        $this->update();
+    }
+
+    /** Appelé quand le lien envoyé à $email est ouvert. Renvoie false si cette adresse n'est plus attendue ou plus libre. */
+    public function confirmerEmail(string $email): bool
+    {
+        if ($email === $this->email_en_attente) {
+            if ($this->emailExists($email)) {
+                return false;
+            }
+            $this->email = $email;
+            $this->email_en_attente = null;
+        } elseif ($email !== $this->email) {
+            return false;
+        }
+
+        $this->email_verifie_le = Token::now();
+        $this->update();
+
+        return true;
     }
 
     // ===================== LISTE (page Autorisations) =====================

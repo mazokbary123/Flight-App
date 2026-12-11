@@ -104,7 +104,7 @@ class Commande extends BaseModel
                 $commandeLigne->insert();
             }
 
-            $commande->noterHistorique('en_attente', $userId);
+            $commande->noterHistorique(null, 'en_attente', $userId);
             $panier->vider($userId);
 
             return $commande;
@@ -138,7 +138,17 @@ class Commande extends BaseModel
                 . ' » au statut « ' . (self::STATUTS[$statut] ?? $statut) . ' ».');
         }
 
-        $this->transaction(function () use ($statut, $auteurId): void {
+        $ancien = $this->statut;
+        $this->transaction(function () use ($ancien, $statut, $auteurId): void {
+            // « AND statut = ancien » : deux clics en même temps ne changent la commande qu'une fois
+            $modifie = $this->newQuery()->execute(
+                'UPDATE commande SET statut = ? WHERE id = ? AND statut = ?',
+                [$statut, $this->id, $ancien]
+            )->rowCount();
+            if ($modifie === 0) {
+                throw new CommandeException('Le statut de cette commande vient d\'être changé. Rechargez la page.');
+            }
+
             // Une commande annulée rend ses produits au stock
             if ($statut === 'annulee') {
                 foreach ($this->lignes() as $ligne) {
@@ -148,17 +158,17 @@ class Commande extends BaseModel
                     );
                 }
             }
-            $this->newQuery()->execute('UPDATE commande SET statut = ? WHERE id = ?', [$statut, $this->id]);
             $this->statut = $statut;
-            $this->noterHistorique($statut, $auteurId);
+            $this->noterHistorique($ancien, $statut, $auteurId);
         });
     }
 
 
-    private function noterHistorique(string $statut, int $auteurId): void
+    private function noterHistorique(?string $ancien, string $statut, int $auteurId): void
     {
         $historique = $this->related(CommandeHistorique::class);
         $historique->commande_id = $this->id;
+        $historique->ancien_statut = $ancien;
         $historique->statut = $statut;
         $historique->auteur_id = $auteurId;
         $historique->cree_le = Token::now();

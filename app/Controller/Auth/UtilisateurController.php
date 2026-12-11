@@ -6,6 +6,7 @@ namespace App\Controller\Auth;
 
 use App\Controller\BaseController;
 use App\Model\Auth\User;
+use App\Model\Boutique\JournalAction;
 use App\Utils\Auth;
 use App\Utils\Flash;
 use flight\database\SimplePdo;
@@ -60,7 +61,12 @@ class UtilisateurController extends BaseController
             return;
         }
 
+        $ancien = $compte->role;
         $compte->changerRole($role);
+        if ($role !== $ancien) {
+            $detail = $compte->email . ' : ' . User::ROLES[$ancien] . ' → ' . User::ROLES[$role];
+            (new JournalAction($this->db))->enregistrer('user', $compte->id, 'changement_role', $admin->id, $detail);
+        }
         $this->flash->succes('Rôle de ' . $compte->email . ' : ' . User::ROLES[$role] . '.');
 
         // Retour sur la même liste (mêmes filtres, même page)

@@ -6,6 +6,7 @@ namespace App\Utils;
 
 use App\Model\Auth\LoginAttempt;
 use App\Model\Auth\User;
+use App\Model\Boutique\JournalAction;
 use flight\database\SimplePdo;
 
 /**
@@ -64,6 +65,7 @@ class Auth
         (new LoginAttempt($this->db))->record($email, $ip, $success);
 
         if (!$success) {
+            (new JournalAction($this->db))->connexionEchouee($email, $ip);
             return self::RESULT_INVALID;
         }
 

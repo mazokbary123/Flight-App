@@ -121,7 +121,12 @@ class CommandeController extends BaseController
             return;
         }
 
-        $commande->changerStatut('annulee', $user->id);
+        try {
+            $commande->changerStatut('annulee', $user->id);
+        } catch (CommandeException $exception) {
+            $this->afficherDetail($commande, $user, $exception->getMessage(), 409);
+            return;
+        }
         $this->flash->succes('La commande n° ' . $commande->id . ' est annulée. Les produits sont remis en stock.');
         $this->app->redirect('/commandes/' . $commande->id);
     }
@@ -198,7 +203,7 @@ class CommandeController extends BaseController
     /** $userId : seulement ses commandes (client) ou null pour toutes (admin). */
     private function afficherListe(string $vue, ?int $userId): void
     {
-        $filtres = $this->filtres();
+        $filtres = $this->sansDatesInvalides($this->queries(self::FILTRES));
 
         $commandeModel = new Commande($this->db);
         $total = $commandeModel->compter($filtres, $userId);
@@ -212,22 +217,6 @@ class CommandeController extends BaseController
             'nombreDePages' => $nombreDePages,
             'filtres' => $filtres,
         ]);
-    }
-
-    /** Filtres de l'adresse ; une date mal écrite (« 2026-13-45 », « abc ») est ignorée. */
-    private function filtres(): array
-    {
-        $filtres = $this->queries(self::FILTRES);
-        foreach (['du', 'au'] as $cle) {
-            $morceaux = explode('-', $filtres[$cle]);
-            $valide = preg_match('/^\d{4}-\d{2}-\d{2}$/', $filtres[$cle]) === 1
-                && checkdate((int) $morceaux[1], (int) $morceaux[2], (int) $morceaux[0]);
-            if (!$valide) {
-                $filtres[$cle] = '';
-            }
-        }
-
-        return $filtres;
     }
 
     private function afficherDetail(Commande $commande, User $lecteur, string $erreur, int $status): void
@@ -258,7 +247,7 @@ class CommandeController extends BaseController
 
     private function apiListe(?int $userId): void
     {
-        $filtres = $this->filtres();
+        $filtres = $this->sansDatesInvalides($this->queries(self::FILTRES));
         $commandeModel = new Commande($this->db);
         $total = $commandeModel->compter($filtres, $userId);
         $nombreDePages = $this->nombreDePages($total, self::PAR_PAGE);

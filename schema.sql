@@ -21,8 +21,34 @@ CREATE TABLE IF NOT EXISTS user (
     role               TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'admin', 'gestionnaire')),
     nom                TEXT NOT NULL DEFAULT '',
     langue             TEXT NOT NULL DEFAULT 'fr' CHECK (langue IN ('fr', 'mg', 'en')),
-    notifications      INTEGER NOT NULL DEFAULT 1 CHECK (notifications IN (0, 1))
+    notifications      INTEGER NOT NULL DEFAULT 1 CHECK (notifications IN (0, 1)),
+    email_verifie_le   TEXT DEFAULT NULL,
+    email_en_attente   TEXT DEFAULT NULL
 );
+
+-- Jetons des liens envoyés par e-mail. On garde seulement leur hash (SHA-256), jamais le jeton.
+CREATE TABLE IF NOT EXISTS jeton_compte (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+    type TEXT NOT NULL CHECK (type IN ('mot_de_passe', 'email')),
+    jeton_hash TEXT NOT NULL UNIQUE,
+    email TEXT NOT NULL,
+    expire_le TEXT NOT NULL,
+    utilise_le TEXT DEFAULT NULL,
+    cree_le TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Demandes de lien : sert à limiter leur nombre (par adresse e-mail et par adresse IP).
+CREATE TABLE IF NOT EXISTS demande_lien (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL,
+    adresse_ip TEXT NOT NULL,
+    cree_le TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_demande_lien_email ON demande_lien (email, cree_le);
+
+CREATE INDEX IF NOT EXISTS idx_demande_lien_ip ON demande_lien (adresse_ip, cree_le);
 
 CREATE TABLE IF NOT EXISTS tentative_connexion (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -100,20 +126,42 @@ CREATE TABLE IF NOT EXISTS commande_historique (
     commande_id INTEGER NOT NULL REFERENCES commande(id) ON DELETE CASCADE,
     statut TEXT NOT NULL,
     auteur_id INTEGER REFERENCES user(id),
-    cree_le TEXT NOT NULL DEFAULT (datetime('now'))
+    cree_le TEXT NOT NULL DEFAULT (datetime('now')),
+    ancien_statut TEXT DEFAULT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_commande_historique_commande ON commande_historique (commande_id, cree_le);
 
--- Journal des suppressions, restaurations et suppressions définitives.
+-- Journal des actions sensibles (connexions échouées, suppressions, changements de rôle...).
 CREATE TABLE IF NOT EXISTS journal_action (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     table_cible TEXT NOT NULL,
-    ligne_id INTEGER NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('suppression', 'restauration', 'suppression_definitive')),
-    auteur_id INTEGER NOT NULL REFERENCES user(id),
+    ligne_id INTEGER NOT NULL DEFAULT 0,
+    action TEXT NOT NULL,
+    auteur_id INTEGER REFERENCES user(id),
+    email TEXT NOT NULL DEFAULT '',
+    adresse_ip TEXT NOT NULL DEFAULT '',
     detail TEXT NOT NULL DEFAULT '',
     cree_le TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_journal_action_cible ON journal_action (table_cible, ligne_id, cree_le);
+
+CREATE INDEX IF NOT EXISTS idx_journal_action_date ON journal_action (cree_le);
+
+-- Cette base contient déjà toutes les migrations : `php runway migrate` ne les rejoue pas.
+CREATE TABLE IF NOT EXISTS _migrations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    applied_at TEXT NOT NULL
+);
+
+INSERT INTO _migrations (name, applied_at) VALUES
+    ('20240803000000_create_posts.sql', datetime('now')),
+    ('20261205193000_create_auth_tables.sql', datetime('now')),
+    ('20261206100000_create_boutique.sql', datetime('now')),
+    ('20261207100000_create_suppression.sql', datetime('now')),
+    ('20261207120000_create_profil.sql', datetime('now')),
+    ('202612081000000_create_role_gestionnaire.sql', datetime('now')),
+    ('202612082000000_create_role_gestionnaire.sql', datetime('now')),
+    ('20261211090000_create_securite_compte.sql', datetime('now'));

@@ -76,7 +76,8 @@ $this->render('layout/fil_ariane', ['liens' => ['Accueil' => $url(''), $titreLis
     <ul>
         <?php foreach ($historique as $etape): ?>
             <li>
-                <?= $e($date($etape->cree_le)) ?> — <?= $e(Commande::STATUTS[$etape->statut]) ?>
+                <?= $e($date($etape->cree_le)) ?> —
+                <?php if ($etape->ancien_statut !== null): ?><?= $e(Commande::STATUTS[$etape->ancien_statut]) ?> → <?php endif; ?><?= $e(Commande::STATUTS[$etape->statut]) ?>
                 <span class="muted">(<?= $e($etape->auteur_email) ?>)</span>
             </li>
         <?php endforeach; ?>

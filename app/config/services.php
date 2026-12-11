@@ -19,6 +19,7 @@ use App\Utils\AuthCookie;
 use App\Utils\Config;
 use App\Utils\Csrf;
 use App\Utils\DatabaseFactory;
+use App\Utils\EmailSimule;
 use App\Utils\Flash;
 use App\Utils\Jwt;
 use App\Utils\ViewFactory;
@@ -163,6 +164,11 @@ $substitutions = [
     Session::class => $session,
     Csrf::class => $csrf,
     Flash::class => $flash,
+    // E-mails simulés : écrits dans app/log/emails.log (non versionné)
+    EmailSimule::class => new EmailSimule(
+        $logDir . $ds . 'emails.log',
+        (string) $config->get('app.public_url', 'http://localhost:8000/')
+    ),
 ];
 
 if ($db instanceof SimplePdo) {

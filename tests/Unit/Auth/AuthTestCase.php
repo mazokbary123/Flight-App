@@ -8,8 +8,10 @@ use App\Model\Auth\User;
 use App\Utils\Auth;
 use App\Utils\AuthCookie;
 use App\Utils\Csrf;
+use App\Utils\EmailSimule;
 use App\Utils\Flash;
 use App\Utils\Jwt;
+use App\Utils\LiensCompte;
 use flight\database\SimplePdo;
 use flight\Session;
 use flight\util\Collection;
@@ -45,6 +47,8 @@ abstract class AuthTestCase extends TestCase
     /** @var Flash */
     protected $flash;
 
+    protected LiensCompte $liens;
+
     /** @var string */
     private $sessionDir;
 
@@ -63,6 +67,7 @@ abstract class AuthTestCase extends TestCase
         $this->cookie = new FakeAuthCookie(new Collection(), false);
         $this->auth = new Auth($this->db, $this->jwt, $this->cookie, $this->csrf);
         $this->flash = new Flash($this->session);
+        $this->liens = new LiensCompte($this->db, new EmailSimule($this->fichierEmails(), 'http://localhost:8000/'));
     }
 
     protected function tearDown(): void
@@ -76,6 +81,25 @@ abstract class AuthTestCase extends TestCase
         if (is_dir($this->sessionDir)) {
             rmdir($this->sessionDir);
         }
+    }
+
+    private function fichierEmails(): string
+    {
+        return $this->sessionDir . '/emails.log';
+    }
+
+    /** Tous les e-mails « envoyés » pendant le test. */
+    protected function emails(): string
+    {
+        return is_file($this->fichierEmails()) ? (string) file_get_contents($this->fichierEmails()) : '';
+    }
+
+    /** Le jeton du dernier lien envoyé ('' si aucun). */
+    protected function dernierJeton(): string
+    {
+        preg_match_all('/\?jeton=([0-9a-f]+)/', $this->emails(), $jetons);
+
+        return (string) end($jetons[1]);
     }
 
     protected function createUser(string $email = 'alice@example.com', string $password = 'secret-123'): User
