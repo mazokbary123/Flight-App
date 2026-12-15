@@ -14,6 +14,7 @@
  * the raw array and no $app. Skip full wiring in that CLI context.
  */
 
+use App\Controller\Api\Reponse;
 use App\Utils\Auth;
 use App\Utils\AuthCookie;
 use App\Utils\Config;
@@ -28,6 +29,7 @@ use Dice\Dice;
 use flight\database\SimplePdo;
 use flight\debug\tracy\TracyExtensionLoader;
 use flight\Engine;
+use flight\net\Route;
 use flight\Session;
 use Tracy\Debugger;
 
@@ -143,6 +145,11 @@ $app->map('render', function (string $template, array $data = []) use ($app, $vi
 $app->map('error', function (Throwable $erreur) use ($app) {
     Debugger::log($erreur, Debugger::EXCEPTION);
     $app->response()->clearBody()->status(500);
+    if (Reponse::estApi($app->request()->url)) {
+        $app->json(['erreur' => 'Erreur interne'], 500);
+        $app->response()->send();
+        return;
+    }
     try {
         $app->render('errors/500', []);
     } catch (Throwable $autre) {
@@ -153,9 +160,25 @@ $app->map('error', function (Throwable $erreur) use ($app) {
 });
 
 // URL inconnue : vraie page 404 avec le menu et un lien de retour (au lieu du texte brut de Flight)
+// Sous /api, la réponse est en JSON (un programme la lit, pas une personne)
 $app->map('notFound', function () use ($app) {
     $app->response()->clearBody()->status(404);
-    $app->render('errors/404', ['message' => 'Cette page n\'existe pas.']);
+    if (Reponse::estApi($app->request()->url)) {
+        $app->json(['erreur' => 'Route introuvable'], 404);
+    } else {
+        $app->render('errors/404', ['message' => 'Cette page n\'existe pas.']);
+    }
+    $app->response()->send();
+});
+
+// Bonne adresse mais mauvais verbe (ex. PATCH) : 405, avec la liste des verbes acceptés
+$app->map('methodNotFound', function (Route $route) use ($app) {
+    if (!Reponse::estApi($app->request()->url)) {
+        $app->_methodNotFound($route);
+        return;
+    }
+    $app->response()->clearBody()->header('Allow', implode(', ', $route->methods));
+    $app->json(['erreur' => 'Verbe non autorisé sur cette route'], 405);
     $app->response()->send();
 });
 

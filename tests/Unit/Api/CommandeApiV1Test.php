@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Api;
 
+use App\Controller\Api\Reponse;
 use App\Controller\Api\V1\CommandeControllerV1;
 use App\Model\Auth\User;
 use App\Model\Boutique\Commande;
@@ -41,7 +42,7 @@ class CommandeApiV1Test extends AuthTestCase
 
     private function api(): CommandeControllerV1
     {
-        return new CommandeControllerV1($this->app, $this->db, $this->auth);
+        return new CommandeControllerV1($this->app, $this->db, $this->auth, new Reponse($this->app));
     }
 
     private function commandeDe(User $client): int
@@ -115,5 +116,13 @@ class CommandeApiV1Test extends AuthTestCase
         $this->connecter('bob@example.com');
         $this->api()->lire((string) $id);
         $this->assertSame(404, $this->json[0], 'la commande d\'un autre client reste cachée');
+    }
+
+    public function testOnlyApiAddressesAnswerInJson(): void
+    {
+        $this->assertTrue(Reponse::estApi('/api'));
+        $this->assertTrue(Reponse::estApi('/api/v1/inconnu'));
+        $this->assertFalse(Reponse::estApi('/apiculture'));
+        $this->assertFalse(Reponse::estApi('/commandes'));
     }
 }

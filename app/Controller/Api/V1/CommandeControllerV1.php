@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api\V1;
 
+use App\Controller\Api\Reponse;
 use App\Controller\BaseController;
 use App\Model\Boutique\Commande;
 use App\Utils\Auth;
@@ -21,12 +22,14 @@ class CommandeControllerV1 extends BaseController
 
     private SimplePdo $db;
     private Auth $auth;
+    private Reponse $reponse;
 
-    public function __construct(Engine $app, SimplePdo $db, Auth $auth)
+    public function __construct(Engine $app, SimplePdo $db, Auth $auth, Reponse $reponse)
     {
         parent::__construct($app);
         $this->db = $db;
         $this->auth = $auth;
+        $this->reponse = $reponse;
     }
 
     /** GET /api/v1/commandes : la liste, sans enveloppe : [ {...}, {...} ] */
@@ -45,7 +48,7 @@ class CommandeControllerV1 extends BaseController
         foreach ($commandes as $commande) {
             $liste[] = $commande->getData();
         }
-        $this->app->json($liste);
+        $this->reponse->ok($liste);
     }
 
     /** GET /api/v1/commandes/@id : la commande d'un autre client répond 404, comme sur la page */
@@ -54,10 +57,10 @@ class CommandeControllerV1 extends BaseController
         $user = $this->auth->user();
         $commande = new Commande($this->db);
         if ($user === null || !$commande->trouverPour((int) $id, $user)) {
-            $this->app->json(['erreur' => 'Commande introuvable'], 404);
+            $this->reponse->erreur('Commande introuvable', 404);
             return;
         }
 
-        $this->app->json($commande->getData());
+        $this->reponse->ok($commande->getData());
     }
 }
