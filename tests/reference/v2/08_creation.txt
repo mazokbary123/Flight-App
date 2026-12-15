@@ -1,0 +1,3 @@
+HTTP 201
+Location: /api/v2/commandes/5
+{"data":{"id":5,"client":"client@gmail.com","montant":{"valeur":50000,"devise":"MGA"},"statut":"en_attente","adresse":"Lot IVG 12, Analakely","date_commande":"<date>"}}

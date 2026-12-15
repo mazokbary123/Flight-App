@@ -1,0 +1,2 @@
+HTTP 400
+{"erreur":{"code":"VALIDATION","message":"Donn\u00e9es invalides","champs":{"statut":"en_attente, expediee, livree ou annulee attendu"}}}

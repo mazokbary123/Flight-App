@@ -35,7 +35,7 @@ class EmailVerifieMiddleware
 
         if (Reponse::estApi($this->app->request()->url)) {
             $this->app->response()->header('Content-Type', 'application/json; charset=utf-8');
-            $this->app->halt(403, (string) json_encode(['erreur' => 'Vérifiez votre adresse e-mail avant de passer une commande.']));
+            $this->app->halt(403, Reponse::corpsErreur($this->app->request()->url, 'EMAIL_NON_VERIFIE', 'Vérifiez votre adresse e-mail avant de passer une commande.'));
             return;
         }
 

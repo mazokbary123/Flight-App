@@ -146,7 +146,7 @@ $app->map('error', function (Throwable $erreur) use ($app) {
     Debugger::log($erreur, Debugger::EXCEPTION);
     $app->response()->clearBody()->status(500);
     if (Reponse::estApi($app->request()->url)) {
-        $app->json(['erreur' => 'Erreur interne'], 500);
+        $app->response()->header('Content-Type', 'application/json')->write(Reponse::corpsErreur($app->request()->url, 'INTERNE', 'Erreur interne'));
         $app->response()->send();
         return;
     }
@@ -164,7 +164,7 @@ $app->map('error', function (Throwable $erreur) use ($app) {
 $app->map('notFound', function () use ($app) {
     $app->response()->clearBody()->status(404);
     if (Reponse::estApi($app->request()->url)) {
-        $app->json(['erreur' => 'Route introuvable'], 404);
+        $app->response()->header('Content-Type', 'application/json')->write(Reponse::corpsErreur($app->request()->url, 'INTROUVABLE', 'Route introuvable'));
     } else {
         $app->render('errors/404', ['message' => 'Cette page n\'existe pas.']);
     }
@@ -177,8 +177,9 @@ $app->map('methodNotFound', function (Route $route) use ($app) {
         $app->_methodNotFound($route);
         return;
     }
-    $app->response()->clearBody()->header('Allow', implode(', ', $route->methods));
-    $app->json(['erreur' => 'Verbe non autorisé sur cette route'], 405);
+    $app->response()->clearBody()->status(405);
+    $app->response()->header('Allow', implode(', ', $route->methods))->header('Content-Type', 'application/json')
+        ->write(Reponse::corpsErreur($app->request()->url, 'VERBE', 'Verbe non autorisé sur cette route'));
     $app->response()->send();
 });
 

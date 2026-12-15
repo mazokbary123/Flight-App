@@ -9,6 +9,7 @@
  */
 
 use App\Controller\Api\V1\CommandeControllerV1;
+use App\Controller\Api\V2\CommandeControllerV2;
 use App\Controller\Auth\AccountController;
 use App\Controller\Auth\LoginController;
 use App\Controller\Auth\PasswordResetController;
@@ -142,6 +143,14 @@ $router->group('', function (Router $router) use ($config) {
                         ->addMiddleware([ClientMiddleware::class, EmailVerifieMiddleware::class]);
                     $router->put('/commandes/@id:[0-9]+', [CommandeControllerV1::class, 'modifier']);
                     $router->delete('/commandes/@id:[0-9]+', [CommandeControllerV1::class, 'supprimer']);
+                });
+                $router->group('/v2', function (Router $router) {
+                    $router->get('/commandes', [CommandeControllerV2::class, 'lister']);
+                    $router->get('/commandes/@id:[0-9]+', [CommandeControllerV2::class, 'lire']);
+                    $router->post('/commandes', [CommandeControllerV2::class, 'creer'])
+                        ->addMiddleware([ClientMiddleware::class, EmailVerifieMiddleware::class]);
+                    $router->put('/commandes/@id:[0-9]+', [CommandeControllerV2::class, 'modifier']);
+                    $router->delete('/commandes/@id:[0-9]+', [CommandeControllerV2::class, 'supprimer']);
                 });
             });
         }, [AuthMiddleware::class, AntiDoublonMiddleware::class]);

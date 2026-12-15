@@ -1,0 +1,2 @@
+HTTP 200
+{"data":[{"id":1,"client":"client@gmail.com","montant":{"valeur":59000,"devise":"MGA"},"statut":"livree","adresse":"Lot II A 12, Antananarivo","date_commande":"<date>"},{"id":2,"client":"client@gmail.com","montant":{"valeur":75000,"devise":"MGA"},"statut":"expediee","adresse":"Lot II A 12, Antananarivo","date_commande":"<date>"}],"meta":{"page":1,"limite":2,"total":4}}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Controller\Api\Reponse;
 use App\Utils\Auth;
 use App\Utils\Config;
 use flight\Engine;
@@ -34,7 +35,7 @@ class AuthMiddleware
         // Route d'API : réponse JSON 401, pas une redirection vers une page HTML
         if (strpos($this->app->request()->url, '/api/') === 0) {
             $this->app->response()->header('Content-Type', 'application/json; charset=utf-8');
-            $this->app->halt(401, (string) json_encode(['erreur' => 'Connexion requise.']));
+            $this->app->halt(401, Reponse::corpsErreur($this->app->request()->url, 'NON_CONNECTE', 'Connexion requise.'));
             return;
         }
 
