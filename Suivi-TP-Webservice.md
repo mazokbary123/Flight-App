@@ -207,7 +207,7 @@ Pour la partie 2, l'IA a fait l'API sur les produits (`/api/v1/produits`) au lie
 | Membre | Parties principalement réalisées | Parties relues ou testées pour l'autre |
 |--------|----------------------------------|----------------------------------------|
 | ETU004173 | 0, 5, 6, 7, 8 et 9 | 1 à 4 (essais avec curl) |
-| ETU004043 | 1 à 4 (premier essai, commit 4f039c0) et 10 | 7 et 8 (lancement de `tests/v1.sh`) |
+| ETU004043 | 1 à 4 (premier essai) et 10 | 7 et 8 (lancement de `tests/v1.sh`) |
 
 ---
 
