@@ -43,4 +43,11 @@ final class Reponse
     {
         $this->app->json(['erreur' => $message], $code);
     }
+
+    /** Format d'erreur de la v1 : un seul message, « champ : message » (la première erreur) */
+    public function erreurValidationV1(array $erreurs): void
+    {
+        $champ = (string) array_key_first($erreurs);
+        $this->erreur($champ . ' : ' . $erreurs[$champ], 400);
+    }
 }

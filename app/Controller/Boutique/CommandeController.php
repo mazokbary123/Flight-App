@@ -10,7 +10,6 @@ use App\Model\Boutique\Commande;
 use App\Model\Boutique\CommandeException;
 use App\Model\Boutique\PanierLigne;
 use App\Utils\Auth;
-use App\Utils\BoutiqueValidator;
 use App\Utils\Flash;
 use App\Utils\NotificationCommande;
 use flight\database\SimplePdo;
@@ -69,8 +68,16 @@ class CommandeController extends BaseController
             return;
         }
 
+        // Même vérification que l'API (Commande::valider)
         $adresse = trim($this->input('adresse'));
-        $erreurs = BoutiqueValidator::verifierAdresse($adresse);
+        $lignes = [];
+        foreach ((new PanierLigne($this->db))->lignesDe($user->id) as $ligne) {
+            $lignes[] = ['produit_id' => (int) $ligne->produit_id, 'quantite' => (int) $ligne->quantite];
+        }
+        $erreurs = (new Commande($this->db))->valider(['adresse' => $adresse, 'lignes' => $lignes]);
+        if (isset($erreurs['lignes'])) {
+            $erreurs['panier'] = 'Votre panier contient un produit qui n\'est plus en vente.';
+        }
         if ($erreurs !== []) {
             $this->afficherFormulaire($user, $adresse, $erreurs, 422);
             return;

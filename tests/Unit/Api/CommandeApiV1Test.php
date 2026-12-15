@@ -143,6 +143,37 @@ class CommandeApiV1Test extends AuthTestCase
         $this->assertFalse(Reponse::estApi('/commandes'));
     }
 
+    // ===================== Partie 5 : validation =====================
+
+    public function testValidationErrorIsOneMessage(): void
+    {
+        $this->connecter('alice@example.com');
+
+        $this->corps(['adresse' => '', 'lignes' => []]);
+        $this->api()->creer();
+        $this->assertSame([400, ['erreur' => 'adresse : Indiquez une adresse de livraison complète (au moins 10 caractères).']], $this->json);
+
+        $this->corps(['adresse' => 'Lot II A 12, Antananarivo', 'lignes' => [['produit_id' => 1, 'quantite' => 1], ['produit_id' => 1, 'quantite' => 2]]]);
+        $this->api()->creer();
+        $this->assertSame([400, ['erreur' => 'lignes : ligne 2 : produit en double']], $this->json);
+        $this->assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM commande'));
+    }
+
+    public function testTheSameRulesForTheSiteAndTheApi(): void
+    {
+        $modele = new Commande($this->db);
+        $this->db->runQuery("UPDATE produit SET supprime_le = datetime('now') WHERE id = 2");
+        $bonne = ['adresse' => 'Lot II A 12, Antananarivo', 'lignes' => [['produit_id' => 1, 'quantite' => 2]]];
+
+        $this->assertSame([], $modele->valider($bonne));
+        $this->assertArrayHasKey('adresse', $modele->valider(['adresse' => 'Tana'] + $bonne));
+        $this->assertSame('ligne 1 : quantite doit être au moins 1', $modele->valider(['lignes' => [['produit_id' => 1, 'quantite' => 0]]] + $bonne)['lignes']);
+        $this->assertSame('ligne 1 : le produit 2 n\'est pas en vente', $modele->valider(['lignes' => [['produit_id' => 2, 'quantite' => 1]]] + $bonne)['lignes']);
+        $this->assertSame('ligne 1 : produit_id et quantite (nombres entiers) attendus', $modele->valider(['lignes' => [['produit_id' => '1', 'quantite' => 1]]] + $bonne)['lignes']);
+        $this->assertSame([], Commande::validerStatut('livree'));
+        $this->assertArrayHasKey('statut', Commande::validerStatut('payee'));
+    }
+
     // ===================== Partie 4 : POST, PUT, DELETE =====================
 
     public function testCreateComputesTheTotalAndGives201WithLocation(): void

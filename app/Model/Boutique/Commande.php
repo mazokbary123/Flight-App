@@ -6,6 +6,7 @@ namespace App\Model\Boutique;
 
 use App\Model\Auth\User;
 use App\Model\BaseModel;
+use App\Utils\BoutiqueValidator;
 use App\Utils\Token;
 
 class Commande extends BaseModel
@@ -69,7 +70,66 @@ class Commande extends BaseModel
         return $this->related(CommandeHistorique::class)->deCommande($this->id);
     }
 
-        /** Commande du site : les lignes viennent du panier, qui est vidé ensuite. */
+        // ===================== VALIDATION (formulaire du site et API) =====================
+
+    /** $donnees : adresse, lignes [['produit_id' => 1, 'quantite' => 2], ...]. Renvoie [champ => message], vide si tout va bien. */
+    public function valider(array $donnees): array
+    {
+        $erreurs = [];
+        $adresse = $donnees['adresse'] ?? null;
+        if (!is_string($adresse)) {
+            $erreurs['adresse'] = 'obligatoire';
+        } else {
+            $erreurs += BoutiqueValidator::verifierAdresse($adresse);
+        }
+
+        $erreurLignes = $this->erreurLignes($donnees['lignes'] ?? null);
+        if ($erreurLignes !== null) {
+            $erreurs['lignes'] = $erreurLignes;
+        }
+
+        return $erreurs;
+    }
+
+    public static function validerStatut(mixed $statut): array
+    {
+        if (!is_string($statut) || !isset(self::STATUTS[$statut])) {
+            return ['statut' => 'en_attente, expediee, livree ou annulee attendu'];
+        }
+
+        return [];
+    }
+
+    private function erreurLignes(mixed $lignes): ?string
+    {
+        if (!is_array($lignes) || $lignes === []) {
+            return 'au moins une ligne attendue';
+        }
+
+        $dejaVus = [];
+        foreach (array_values($lignes) as $numero => $ligne) {
+            $position = 'ligne ' . ($numero + 1) . ' : ';
+            if (!is_array($ligne) || !is_int($ligne['produit_id'] ?? null) || !is_int($ligne['quantite'] ?? null)) {
+                return $position . 'produit_id et quantite (nombres entiers) attendus';
+            }
+            if ($ligne['quantite'] < 1) {
+                return $position . 'quantite doit être au moins 1';
+            }
+            if (isset($dejaVus[$ligne['produit_id']])) {
+                return $position . 'produit en double';
+            }
+            if (!$this->related(Produit::class)->trouver($ligne['produit_id'])) {
+                return $position . 'le produit ' . $ligne['produit_id'] . ' n\'est pas en vente';
+            }
+            $dejaVus[$ligne['produit_id']] = true;
+        }
+
+        return null;
+    }
+
+    // ===================== CRÉATION =====================
+
+    /** Commande du site : les lignes viennent du panier, qui est vidé ensuite. */
     public function passerCommande(int $userId, string $adresse): self
     {
         return $this->transaction(function () use ($userId, $adresse): self {

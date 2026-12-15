@@ -79,15 +79,19 @@ class CommandeControllerV1 extends BaseController
             return;
         }
 
-        $adresse = $donnees['adresse'] ?? null;
-        $lignes = $this->lignesDe($donnees['lignes'] ?? null);
-        if (!is_string($adresse) || trim($adresse) === '' || $lignes === null) {
-            $this->reponse->erreur('adresse et lignes (produit_id, quantite) obligatoires', 400);
+        $modele = new Commande($this->db);
+        $erreurs = $modele->valider($donnees);
+        if ($erreurs !== []) {
+            $this->reponse->erreurValidationV1($erreurs);
             return;
         }
 
+        $lignes = [];
+        foreach ($donnees['lignes'] as $ligne) {
+            $lignes[] = ['produit_id' => $ligne['produit_id'], 'quantite' => $ligne['quantite']];
+        }
         try {
-            $commande = (new Commande($this->db))->creer($user->id, trim($adresse), $lignes);
+            $commande = $modele->creer($user->id, trim($donnees['adresse']), $lignes);
         } catch (CommandeException $exception) {
             $this->reponse->erreur($exception->getMessage(), 409);
             return;
@@ -112,11 +116,16 @@ class CommandeControllerV1 extends BaseController
         }
 
         $donnees = $this->corpsJson();
-        $statut = $donnees['statut'] ?? null;
-        if ($donnees === null || !is_string($statut) || !isset(Commande::STATUTS[$statut])) {
-            $this->reponse->erreur('statut : en_attente, expediee, livree ou annulee attendu', 400);
+        if ($donnees === null) {
+            $this->reponse->erreur('Corps JSON invalide', 400);
             return;
         }
+        $erreurs = Commande::validerStatut($donnees['statut'] ?? null);
+        if ($erreurs !== []) {
+            $this->reponse->erreurValidationV1($erreurs);
+            return;
+        }
+        $statut = (string) $donnees['statut'];
         if (!$user->isAdmin() && !($statut === 'annulee' && $this->estProprietaire($commande, $user))) {
             $this->reponse->erreur('Seul un administrateur peut changer ce statut', 403);
             return;
@@ -171,24 +180,6 @@ class CommandeControllerV1 extends BaseController
         $donnees = json_decode($this->app->request()->getBody(), true);
 
         return is_array($donnees) ? $donnees : null;
-    }
-
-    /** [['produit_id' => 1, 'quantite' => 2], ...], ou null si la liste est vide ou mal écrite */
-    private function lignesDe(mixed $lignes): ?array
-    {
-        if (!is_array($lignes) || $lignes === []) {
-            return null;
-        }
-
-        $resultat = [];
-        foreach ($lignes as $ligne) {
-            if (!is_array($ligne) || !is_int($ligne['produit_id'] ?? null) || !is_int($ligne['quantite'] ?? null) || $ligne['quantite'] < 1) {
-                return null;
-            }
-            $resultat[] = ['produit_id' => $ligne['produit_id'], 'quantite' => $ligne['quantite']];
-        }
-
-        return $resultat;
     }
 
     private function estProprietaire(Commande $commande, User $user): bool
