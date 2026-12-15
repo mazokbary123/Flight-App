@@ -28,6 +28,7 @@ use App\Middleware\AntiDoublonMiddleware;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\ClientMiddleware;
 use App\Middleware\CsrfMiddleware;
+use App\Middleware\DeprecationMiddleware;
 use App\Middleware\EmailVerifieMiddleware;
 use App\Middleware\GuestMiddleware;
 use App\Middleware\SecurityHeadersMiddleware;
@@ -143,7 +144,7 @@ $router->group('', function (Router $router) use ($config) {
                         ->addMiddleware([ClientMiddleware::class, EmailVerifieMiddleware::class]);
                     $router->put('/commandes/@id:[0-9]+', [CommandeControllerV1::class, 'modifier']);
                     $router->delete('/commandes/@id:[0-9]+', [CommandeControllerV1::class, 'supprimer']);
-                });
+                }, [DeprecationMiddleware::class]);
                 $router->group('/v2', function (Router $router) {
                     $router->get('/commandes', [CommandeControllerV2::class, 'lister']);
                     $router->get('/commandes/@id:[0-9]+', [CommandeControllerV2::class, 'lire']);
