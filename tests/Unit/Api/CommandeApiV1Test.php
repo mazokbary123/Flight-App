@@ -135,6 +135,26 @@ class CommandeApiV1Test extends AuthTestCase
         $this->assertSame(404, $this->json[0], 'la commande d\'un autre client reste cachée');
     }
 
+    // Partie 10 : ce test échoue si un champ de la v1 est ajouté, retiré ou renommé
+    public function testV1FieldsNeverChange(): void
+    {
+        $id = $this->commandeDe($this->createUser('alice@example.com'));
+        $this->connecter('alice@example.com');
+
+        $this->api()->lire((string) $id);
+
+        $this->assertSame(['id', 'user_id', 'statut', 'adresse', 'total', 'cree_le', 'client_email'], array_keys($this->json[1]));
+        $this->assertIsInt($this->json[1]['total']);
+    }
+
+    public function testVersionIsReadFromTheAddress(): void
+    {
+        $this->assertSame('1', Reponse::version('/api/v1/commandes'));
+        $this->assertSame('2', Reponse::version('/api/v2'));
+        $this->assertNull(Reponse::version('/api/commandes'));
+        $this->assertNull(Reponse::version('/commandes'));
+    }
+
     public function testOnlyApiAddressesAnswerInJson(): void
     {
         $this->assertTrue(Reponse::estApi('/api'));

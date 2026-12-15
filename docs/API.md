@@ -9,6 +9,17 @@ L'API donne en JSON les mêmes commandes que la page `/commandes`. Elle existe e
 
 Les deux versions lisent et écrivent avec le **même modèle** (`App\Model\Boutique\Commande`) que les pages web. Seule la forme du JSON change.
 
+`GET /api` donne cette liste en JSON, sans connexion :
+
+```
+$ curl -i http://localhost:8000/api
+HTTP/1.1 200 OK
+
+{"versions":[{"version":"v1","adresse":"/api/v1","etat":"dépréciée","retrait":"Wed, 30 Jun 2027 23:59:59 GMT"},{"version":"v2","adresse":"/api/v2","etat":"stable"}]}
+```
+
+Chaque réponse d'une adresse `/api/v1/...` ou `/api/v2/...` porte l'en-tête `X-API-Version: 1` ou `X-API-Version: 2`, même une erreur.
+
 Les anciennes adresses sans version (`/api/commandes`, `/api/produits`, besoin 2 du projet) existent toujours et ne font pas partie de ce document.
 
 ---

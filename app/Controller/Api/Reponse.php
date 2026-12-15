@@ -21,6 +21,12 @@ final class Reponse
         return $url === '/api' || strpos($url, '/api/') === 0;
     }
 
+    // « 2 » pour /api/v2/..., null hors d'une version
+    public static function version(string $url): ?string
+    {
+        return preg_match('#^/api/v(\d+)(/|$)#', $url, $trouve) === 1 ? $trouve[1] : null;
+    }
+
     // Corps d'erreur au format de la version demandée (pour les middlewares et les pages d'erreur)
     public static function corpsErreur(string $url, string $code, string $message): string
     {

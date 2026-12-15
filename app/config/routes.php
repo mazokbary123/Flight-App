@@ -10,6 +10,7 @@
 
 use App\Controller\Api\V1\CommandeControllerV1;
 use App\Controller\Api\V2\CommandeControllerV2;
+use App\Controller\Api\VersionsController;
 use App\Controller\Auth\AccountController;
 use App\Controller\Auth\LoginController;
 use App\Controller\Auth\PasswordResetController;
@@ -25,6 +26,7 @@ use App\Controller\Boutique\TableauBordController;
 use App\Controller\HomeController;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AntiDoublonMiddleware;
+use App\Middleware\ApiVersionMiddleware;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\ClientMiddleware;
 use App\Middleware\CsrfMiddleware;
@@ -56,6 +58,9 @@ $router->group('', function (Router $router) use ($config) {
             $router->get('/reset-password', [PasswordResetController::class, 'formulaire']);
             $router->post('/reset-password', [PasswordResetController::class, 'reinitialiser']);
         }, [GuestMiddleware::class]);
+
+        // API : liste des versions (sans connexion)
+        $router->get('/api', [VersionsController::class, 'lister']);
 
         // Lien reçu par e-mail : marche connecté ou non
         $router->get('/verifier-email', [VerificationEmailController::class, 'verifier']);
@@ -156,4 +161,4 @@ $router->group('', function (Router $router) use ($config) {
             });
         }, [AuthMiddleware::class, AntiDoublonMiddleware::class]);
     }, [CsrfMiddleware::class]);
-}, [SecurityHeadersMiddleware::class]);
+}, [SecurityHeadersMiddleware::class, ApiVersionMiddleware::class]);

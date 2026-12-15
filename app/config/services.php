@@ -163,6 +163,10 @@ $app->map('error', function (Throwable $erreur) use ($app) {
 // Sous /api, la réponse est en JSON (un programme la lit, pas une personne)
 $app->map('notFound', function () use ($app) {
     $app->response()->clearBody()->status(404);
+    $version = Reponse::version($app->request()->url);
+    if ($version !== null) {
+        $app->response()->header('X-API-Version', $version);
+    }
     if (Reponse::estApi($app->request()->url)) {
         $app->response()->header('Content-Type', 'application/json')->write(Reponse::corpsErreur($app->request()->url, 'INTROUVABLE', 'Route introuvable'));
     } else {
