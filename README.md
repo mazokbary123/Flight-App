@@ -276,6 +276,7 @@ Le fichier de base (`ecommerce.sqlite`) **n'est pas partagé** par git : chacun 
 
 - **Fonctionnement détaillé de l'authentification**, avec de vraies données : [docs/authentification.md](docs/authentification.md)
 - **Schéma des tables** : [docs/modele-donnees.md](docs/modele-donnees.md)
+- **API JSON des commandes (v1 et v2)**, avec la connexion par curl : [docs/API.md](docs/API.md)
 - **Charte graphique** : [docs/charte.md](docs/charte.md)
 - **Note de recherche** (pistes et sources) : [docs/note-recherche.md](docs/note-recherche.md)
 - Documentation du skeleton Flight utilisé comme base (en anglais) : [docs/flight-skeleton.md](docs/flight-skeleton.md)
