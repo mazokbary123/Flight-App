@@ -69,47 +69,31 @@ class Commande extends BaseModel
         return $this->related(CommandeHistorique::class)->deCommande($this->id);
     }
 
-    
+        /** Commande du site : les lignes viennent du panier, qui est vidé ensuite. */
     public function passerCommande(int $userId, string $adresse): self
     {
         return $this->transaction(function () use ($userId, $adresse): self {
             $panier = $this->related(PanierLigne::class);
-            $lignes = $panier->lignesDe($userId);
+            $lignes = [];
+            foreach ($panier->lignesDe($userId) as $ligne) {
+                $lignes[] = ['produit_id' => (int) $ligne->produit_id, 'quantite' => (int) $ligne->quantite];
+            }
             if ($lignes === []) {
                 throw new CommandeException('Votre panier est vide.');
             }
 
-            $commande = $this->newQuery();
-            $commande->user_id = $userId;
-            $commande->statut = 'en_attente';
-            $commande->adresse = $adresse;
-            $commande->total = PanierLigne::total($lignes);
-            $commande->cree_le = Token::now();
-            $commande->insert();
-
-            foreach ($lignes as $ligne) {
-                // On retire du stock seulement s'il en reste assez (protège contre 2 achats en même temps)
-                $modifie = $this->newQuery()->execute(
-                    'UPDATE produit SET stock = stock - ? WHERE id = ? AND stock >= ?',
-                    [$ligne->quantite, $ligne->produit_id, $ligne->quantite]
-                )->rowCount();
-                if ($modifie === 0) {
-                    throw new CommandeException('Stock insuffisant pour « ' . $ligne->nom . ' » : il en reste '
-                        . $ligne->stock . '. Modifiez la quantité dans votre panier.');
-                }
-
-                $commandeLigne = $this->related(CommandeLigne::class);
-                $commandeLigne->commande_id = $commande->id;
-                $commandeLigne->produit_id = $ligne->produit_id;
-                $commandeLigne->quantite = $ligne->quantite;
-                $commandeLigne->prix_unitaire = $ligne->prix;
-                $commandeLigne->insert();
-            }
-
-            $commande->noterHistorique(null, 'en_attente', $userId);
+            $commande = $this->enregistrer($userId, $adresse, $lignes, ' Modifiez la quantité dans votre panier.');
             $panier->vider($userId);
 
             return $commande;
+        });
+    }
+
+    /** Commande de l'API : $lignes = [['produit_id' => 1, 'quantite' => 2], ...] */
+    public function creer(int $userId, string $adresse, array $lignes): self
+    {
+        return $this->transaction(function () use ($userId, $adresse, $lignes): self {
+            return $this->enregistrer($userId, $adresse, $lignes, '');
         });
     }
 
@@ -176,6 +160,52 @@ class Commande extends BaseModel
         });
     }
 
+
+    /** Le prix et le total sont calculés ici, jamais envoyés par le client. */
+    private function enregistrer(int $userId, string $adresse, array $lignes, string $conseil): self
+    {
+        $produits = [];
+        $total = 0;
+        foreach ($lignes as $ligne) {
+            $produit = $this->related(Produit::class);
+            if (!$produit->trouver($ligne['produit_id'])) {
+                throw new CommandeException('Le produit n° ' . $ligne['produit_id'] . ' n\'est pas en vente.');
+            }
+            $produits[] = [$produit, $ligne['quantite']];
+            $total += $produit->prix * $ligne['quantite'];
+        }
+
+        $commande = $this->newQuery();
+        $commande->user_id = $userId;
+        $commande->statut = 'en_attente';
+        $commande->adresse = $adresse;
+        $commande->total = $total;
+        $commande->cree_le = Token::now();
+        $commande->insert();
+
+        foreach ($produits as [$produit, $quantite]) {
+            // On retire du stock seulement s'il en reste assez (protège contre 2 achats en même temps)
+            $modifie = $this->newQuery()->execute(
+                'UPDATE produit SET stock = stock - ? WHERE id = ? AND stock >= ?',
+                [$quantite, $produit->id, $quantite]
+            )->rowCount();
+            if ($modifie === 0) {
+                throw new CommandeException('Stock insuffisant pour « ' . $produit->nom . ' » : il en reste '
+                    . $produit->stock . '.' . $conseil);
+            }
+
+            $commandeLigne = $this->related(CommandeLigne::class);
+            $commandeLigne->commande_id = $commande->id;
+            $commandeLigne->produit_id = $produit->id;
+            $commandeLigne->quantite = $quantite;
+            $commandeLigne->prix_unitaire = $produit->prix;
+            $commandeLigne->insert();
+        }
+
+        $commande->noterHistorique(null, 'en_attente', $userId);
+
+        return $commande;
+    }
 
     private function noterHistorique(?string $ancien, string $statut, int $auteurId): void
     {

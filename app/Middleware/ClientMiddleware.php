@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Controller\Api\Reponse;
 use App\Utils\Auth;
 use flight\Engine;
 
@@ -27,6 +28,12 @@ class ClientMiddleware
         $user = $this->auth->user();
         if ($user !== null && $user->isClient()) {
             return; // client : on laisse passer
+        }
+
+        if (Reponse::estApi($this->app->request()->url)) {
+            $this->app->response()->header('Content-Type', 'application/json; charset=utf-8');
+            $this->app->halt(403, (string) json_encode(['erreur' => 'Seul un client peut passer une commande.']));
+            return;
         }
 
         $this->app->response()->status(403);

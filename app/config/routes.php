@@ -138,6 +138,10 @@ $router->group('', function (Router $router) use ($config) {
                 $router->group('/v1', function (Router $router) {
                     $router->get('/commandes', [CommandeControllerV1::class, 'lister']);
                     $router->get('/commandes/@id:[0-9]+', [CommandeControllerV1::class, 'lire']);
+                    $router->post('/commandes', [CommandeControllerV1::class, 'creer'])
+                        ->addMiddleware([ClientMiddleware::class, EmailVerifieMiddleware::class]);
+                    $router->put('/commandes/@id:[0-9]+', [CommandeControllerV1::class, 'modifier']);
+                    $router->delete('/commandes/@id:[0-9]+', [CommandeControllerV1::class, 'supprimer']);
                 });
             });
         }, [AuthMiddleware::class, AntiDoublonMiddleware::class]);

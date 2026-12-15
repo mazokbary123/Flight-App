@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Controller\Api\Reponse;
 use App\Utils\Csrf;
 use flight\Engine;
 
@@ -28,8 +29,17 @@ class CsrfMiddleware
             return;
         }
 
-        if (!$this->csrf->isValid($request->data[Csrf::FIELD] ?? null)) {
-            $this->app->halt(403, 'Formulaire expiré ou invalide. Revenez en arrière, rechargez la page et réessayez.');
+        // Un formulaire envoie le jeton dans le champ « _csrf », un programme (curl, API) dans l'en-tête X-CSRF-Token
+        $jeton = $request->data[Csrf::FIELD] ?? $request->getHeader('X-CSRF-Token');
+        if ($this->csrf->isValid($jeton)) {
+            return;
         }
+
+        if (Reponse::estApi($request->url)) {
+            $this->app->response()->header('Content-Type', 'application/json; charset=utf-8');
+            $this->app->halt(403, (string) json_encode(['erreur' => 'Jeton CSRF absent ou invalide (en-tête X-CSRF-Token)']));
+            return;
+        }
+        $this->app->halt(403, 'Formulaire expiré ou invalide. Revenez en arrière, rechargez la page et réessayez.');
     }
 }

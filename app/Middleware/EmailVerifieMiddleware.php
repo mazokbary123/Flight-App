@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Controller\Api\Reponse;
 use App\Utils\Auth;
 use App\Utils\Config;
 use App\Utils\Flash;
@@ -29,6 +30,12 @@ class EmailVerifieMiddleware
     {
         $user = $this->auth->user();
         if ($user !== null && $user->emailVerifie()) {
+            return;
+        }
+
+        if (Reponse::estApi($this->app->request()->url)) {
+            $this->app->response()->header('Content-Type', 'application/json; charset=utf-8');
+            $this->app->halt(403, (string) json_encode(['erreur' => 'Vérifiez votre adresse e-mail avant de passer une commande.']));
             return;
         }
 
