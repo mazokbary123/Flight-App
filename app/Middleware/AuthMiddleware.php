@@ -6,6 +6,7 @@ namespace App\Middleware;
 
 use App\Controller\Api\Reponse;
 use App\Utils\Auth;
+use App\Utils\AuthBasic;
 use App\Utils\Config;
 use flight\Engine;
 
@@ -28,12 +29,24 @@ class AuthMiddleware
 
     public function before(array $params): void
     {
-        if ($this->auth->check()) {
+        $request = $this->app->request();
+        $identifiants = AuthBasic::identifiants($request);
+        if ($identifiants !== null && strpos($request->url, '/api/') === 0) {
+            $resultat = $this->auth->connecterPourLaRequete($identifiants[0], $identifiants[1], $request->ip);
+            if ($resultat === Auth::RESULT_OK) {
+                return;
+            }
+            if ($resultat === Auth::RESULT_BLOCKED) {
+                $this->app->response()->header('Content-Type', 'application/json; charset=utf-8');
+                $this->app->halt(429, Reponse::corpsErreur($request->url, 'TROP_DE_TENTATIVES', 'Trop de tentatives. Réessayez dans 15 minutes.'));
+                return;
+            }
+        } elseif ($this->auth->check()) {
             return;
         }
 
         // Route d'API : réponse JSON 401, pas une redirection vers une page HTML
-        if (strpos($this->app->request()->url, '/api/') === 0) {
+        if (strpos($request->url, '/api/') === 0) {
             $this->app->response()->header('Content-Type', 'application/json; charset=utf-8');
             $this->app->halt(401, Reponse::corpsErreur($this->app->request()->url, 'NON_CONNECTE', 'Connexion requise.'));
             return;

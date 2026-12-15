@@ -26,75 +26,24 @@ Les anciennes adresses sans version (`/api/commandes`, `/api/produits`, besoin 2
 
 ## 1. Avant de commencer : se connecter
 
-L'API a les mêmes droits que le site : **il faut être connecté**. Sans connexion, la réponse est `401`.
-
-### Où est la connexion ? Dans des cookies
-
-Quand on se connecte (`POST /login`), le serveur répond avec des cookies. curl les range dans un fichier texte, ici `cookies.txt` (option `-c`), puis les renvoie à chaque appel (option `-b`).
-
-| Cookie | Contenu | Sert à |
-|---|---|---|
-| `auth_token` | Un JWT signé par le serveur (commence par `eyJ`), valable 8 heures | Dire **qui** fait l'appel (client, gestionnaire ou admin) |
-| `PHPSESSID` | Le numéro de la session PHP | Retrouver le **jeton CSRF**, obligatoire pour `POST`, `PUT` et `DELETE` |
-
-Le fichier `cookies.txt` donne accès au compte : ne le mettez jamais dans Git, et effacez-le après les essais.
-
-### Les écritures demandent aussi un jeton CSRF
-
-Pour `POST`, `PUT` et `DELETE`, il faut envoyer en plus l'en-tête `X-CSRF-Token`. Sans lui, la réponse est `403`. Ce jeton se lit dans n'importe quelle page du site une fois connecté (le champ caché `_csrf`). **Il change à la connexion** : il faut le relire après.
-
-### Comptes de test
-
-Ils viennent de `seed.sql` : client `client@gmail.com` / `client1234`, admin `admin@gmail.com` / `admin1234`.
-
-### Git Bash (ou Linux, macOS)
+L'API a les mêmes droits que le site : **il faut être connecté**. Avec curl, on donne son adresse e-mail et son mot de passe avec l'option `-u`, à chaque appel :
 
 ```bash
-# 1. Se connecter : les cookies sont rangés dans cookies.txt
-jeton=$(curl -s -c cookies.txt -b cookies.txt http://localhost:8000/login | grep -o 'name="_csrf" value="[^"]*"' | sed 's/.*value="//;s/"//')
-curl -s -o /dev/null -w "%{http_code}\n" -c cookies.txt -b cookies.txt --data-urlencode "_csrf=$jeton" \
-  -d "email=client@gmail.com" -d "password=client1234" http://localhost:8000/login      # 303 = connecté
-
-# 2. Relire le jeton CSRF (il a changé à la connexion)
-jeton=$(curl -s -c cookies.txt -b cookies.txt http://localhost:8000/ | grep -o 'name="_csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
-
-# 3. Appeler l'API
-curl -i -b cookies.txt http://localhost:8000/api/v2/commandes
-curl -i -X POST -b cookies.txt -H "X-CSRF-Token: $jeton" -H "Content-Type: application/json" \
-  -d '{"adresse":"Lot IVG 12, Analakely","lignes":[{"produit_id":1,"quantite":2}]}' http://localhost:8000/api/v2/commandes
-
-# 4. À la fin
-rm cookies.txt
+curl -i -u client@gmail.com:client1234 http://localhost:8000/api/v2/commandes
 ```
 
-### PowerShell (Windows)
+Sans `-u` (ou avec un mauvais mot de passe), la réponse est `401`. Après 5 mauvais mots de passe en 15 minutes, elle est `429` : il faut attendre.
 
-Tapez `curl.exe`, pas `curl` (qui est une autre commande dans PowerShell). Le JSON se met dans un **fichier** : PowerShell 5.1 enlève les guillemets d'un JSON écrit directement dans la commande, et le serveur répond alors `400 Corps JSON invalide`.
+Comptes de test (`seed.sql`) : client `client@gmail.com` / `client1234`, admin `admin@gmail.com` / `admin1234`.
+
+**PowerShell (Windows)** : tapez `curl.exe`, pas `curl`. Pour `POST` et `PUT`, mettez le JSON dans un fichier : PowerShell 5.1 enlève les guillemets d'un JSON écrit dans la commande, et le serveur répond `400 Corps JSON invalide`.
 
 ```powershell
-# 1. Se connecter
-$jeton = (curl.exe -s -c cookies.txt -b cookies.txt http://localhost:8000/login | Select-String 'name="_csrf" value="([^"]+)"').Matches[0].Groups[1].Value
-curl.exe -s -o NUL -w "%{http_code}`n" -c cookies.txt -b cookies.txt --data-urlencode "_csrf=$jeton" -d "email=client@gmail.com" -d "password=client1234" http://localhost:8000/login
-
-# 2. Relire le jeton CSRF
-$jeton = (curl.exe -s -c cookies.txt -b cookies.txt http://localhost:8000/ | Select-String 'name="_csrf" value="([^"]+)"').Matches[0].Groups[1].Value
-
-# 3. Appeler l'API (le JSON est dans commande.json)
-curl.exe -i -b cookies.txt http://localhost:8000/api/v2/commandes
 '{"adresse":"Lot IVG 12, Analakely","lignes":[{"produit_id":1,"quantite":2}]}' | Out-File -Encoding ascii commande.json
-curl.exe -i -X POST -b cookies.txt -H "X-CSRF-Token: $jeton" -H "Content-Type: application/json" --data-binary "@commande.json" http://localhost:8000/api/v2/commandes
-
-# 4. À la fin
-Remove-Item cookies.txt, commande.json
+curl.exe -i -X POST -u client@gmail.com:client1234 -H "Content-Type: application/json" --data-binary "@commande.json" http://localhost:8000/api/v2/commandes
 ```
 
-### Réutiliser la connexion du navigateur (lecture seulement)
-
-Si vous êtes déjà connecté dans le navigateur : **F12**, onglet **Application** (Chrome, Edge) ou **Stockage** (Firefox), puis **Cookies** et `http://localhost:8000`. Copiez la valeur de `auth_token`, puis :
-
-```bash
-curl -i -b "auth_token=COLLEZ_LA_VALEUR_ICI" http://localhost:8000/api/v2/commandes
-```
+Un navigateur déjà connecté au site peut aussi ouvrir les adresses `GET` de l'API directement.
 
 ---
 
@@ -126,39 +75,39 @@ Corps attendus :
 - **POST** : `{"adresse": "Lot IVG 12, Analakely", "lignes": [{"produit_id": 1, "quantite": 2}]}`. Le prix et le total sont calculés par le serveur ; un `total` envoyé est ignoré.
 - **PUT** : `{"statut": "expediee"}`.
 
-### Exemples (connecté en client, sauf PUT en admin)
+### Exemples
 
 ```
-$ curl -i -b cookies.txt "http://localhost:8000/api/v2/commandes?page=2&limite=2"
+$ curl -i -u client@gmail.com:client1234 "http://localhost:8000/api/v2/commandes?page=2&limite=2"
 HTTP/1.1 200 OK
 Content-Type: application/json
 
 {"data":[{"id":3,"client":"client@gmail.com","montant":{"valeur":39000,"devise":"MGA"},"statut":"en_attente","adresse":"Lot II A 12, Antananarivo","date_commande":"2026-12-15 08:05:51"},{"id":4,"client":"client@gmail.com","montant":{"valeur":20000,"devise":"MGA"},"statut":"en_attente","adresse":"Lot II A 12, Antananarivo","date_commande":"2026-12-10 08:05:51"}],"meta":{"page":2,"limite":2,"total":4}}
 
-$ curl -i -b cookies.txt "http://localhost:8000/api/v2/commandes?statut=en_attente"
+$ curl -i -u client@gmail.com:client1234 "http://localhost:8000/api/v2/commandes?statut=en_attente"
 HTTP/1.1 200 OK
 
 {"data":[ ...les commandes en attente... ],"meta":{"page":1,"limite":10,"total":2}}
 
-$ curl -i -b cookies.txt http://localhost:8000/api/v2/commandes/3
+$ curl -i -u client@gmail.com:client1234 http://localhost:8000/api/v2/commandes/3
 HTTP/1.1 200 OK
 
 {"data":{"id":3,"client":"client@gmail.com","montant":{"valeur":39000,"devise":"MGA"},"statut":"en_attente","adresse":"Lot II A 12, Antananarivo","date_commande":"2026-12-15 08:05:51"}}
 
-$ curl -i -X POST -b cookies.txt -H "X-CSRF-Token: $jeton" -H "Content-Type: application/json" \
+$ curl -i -X POST -u client@gmail.com:client1234 -H "Content-Type: application/json" \
     -d '{"adresse":"Lot IVG 12, Analakely","lignes":[{"produit_id":1,"quantite":2}]}' http://localhost:8000/api/v2/commandes
 HTTP/1.1 201 Created
 Location: /api/v2/commandes/5
 
 {"data":{"id":5,"client":"client@gmail.com","montant":{"valeur":50000,"devise":"MGA"},"statut":"en_attente","adresse":"Lot IVG 12, Analakely","date_commande":"2026-12-15 08:10:02"}}
 
-$ curl -i -X PUT -b cookies_admin.txt -H "X-CSRF-Token: $jeton_admin" -H "Content-Type: application/json" \
+$ curl -i -X PUT -u admin@gmail.com:admin1234 -H "Content-Type: application/json" \
     -d '{"statut":"expediee"}' http://localhost:8000/api/v2/commandes/3
 HTTP/1.1 200 OK
 
 {"data":{"id":3,"client":"client@gmail.com","montant":{"valeur":39000,"devise":"MGA"},"statut":"expediee","adresse":"Lot II A 12, Antananarivo","date_commande":"2026-12-15 08:05:51"}}
 
-$ curl -i -X DELETE -b cookies.txt -H "X-CSRF-Token: $jeton" http://localhost:8000/api/v2/commandes/5
+$ curl -i -X DELETE -u client@gmail.com:client1234 http://localhost:8000/api/v2/commandes/5
 HTTP/1.1 204 No Content
 ```
 
@@ -167,7 +116,7 @@ HTTP/1.1 204 No Content
 Toujours la même forme : `{"erreur": {"code": "...", "message": "...", "champs": {...}}}`. `champs` n'apparaît que pour `VALIDATION`, avec **toutes** les erreurs d'un coup.
 
 ```
-$ curl -i -X POST -b cookies.txt -H "X-CSRF-Token: $jeton" -H "Content-Type: application/json" \
+$ curl -i -X POST -u client@gmail.com:client1234 -H "Content-Type: application/json" \
     -d '{"adresse":"Tana","lignes":[{"produit_id":1,"quantite":0}]}' http://localhost:8000/api/v2/commandes
 HTTP/1.1 400 Bad Request
 
@@ -178,10 +127,11 @@ HTTP/1.1 400 Bad Request
 |---|---|---|
 | `VALIDATION` | 400 | Donnée manquante ou mauvaise (adresse, lignes, statut, filtre `statut`) |
 | `JSON_INVALIDE` | 400 | Le corps n'est pas du JSON |
-| `NON_CONNECTE` | 401 | Pas de cookie `auth_token`, ou connexion expirée |
-| `CSRF` | 403 | En-tête `X-CSRF-Token` absent ou faux |
+| `NON_CONNECTE` | 401 | Pas de `-u`, ou mauvais mot de passe |
+| `CSRF` | 403 | Seulement pour un navigateur connecté au site : jeton du formulaire absent ou faux |
 | `INTERDIT` | 403 | Le rôle ne permet pas l'action |
 | `EMAIL_NON_VERIFIE` | 403 | Le client doit d'abord vérifier son adresse e-mail |
+| `TROP_DE_TENTATIVES` | 429 | 5 mauvais mots de passe en 15 minutes : attendre |
 | `INTROUVABLE` | 404 | Commande inconnue (ou d'un autre client), ou adresse inconnue sous `/api` |
 | `VERBE` | 405 | Verbe non accepté sur cette adresse (ex. `PATCH`) |
 | `CONFLIT` | 409 | Action impossible dans l'état actuel : stock insuffisant, étape interdite, commande déjà annulée |
@@ -206,7 +156,7 @@ Mêmes adresses et mêmes règles que la v2, avec `/api/v1` à la place de `/api
 Chaque réponse de la v1 contient les en-têtes de dépréciation :
 
 ```
-$ curl -i -b cookies.txt http://localhost:8000/api/v1/commandes
+$ curl -i -u client@gmail.com:client1234 http://localhost:8000/api/v1/commandes
 HTTP/1.1 200 OK
 Deprecation: true
 Sunset: Wed, 30 Jun 2027 23:59:59 GMT
@@ -215,33 +165,33 @@ Content-Type: application/json
 
 [{"id":1,"user_id":3,"statut":"livree","adresse":"Lot II A 12, Antananarivo","total":59000,"cree_le":"2026-12-03 08:05:51","client_email":"client@gmail.com"}, ...]
 
-$ curl -i -b cookies.txt http://localhost:8000/api/v1/commandes/3
+$ curl -i -u client@gmail.com:client1234 http://localhost:8000/api/v1/commandes/3
 HTTP/1.1 200 OK
 
 {"id":3,"user_id":3,"statut":"en_attente","adresse":"Lot II A 12, Antananarivo","total":39000,"cree_le":"2026-12-15 08:05:51","client_email":"client@gmail.com"}
 
-$ curl -i -X POST -b cookies.txt -H "X-CSRF-Token: $jeton" -H "Content-Type: application/json" \
+$ curl -i -X POST -u client@gmail.com:client1234 -H "Content-Type: application/json" \
     -d '{"adresse":"Lot IVG 12, Analakely","lignes":[{"produit_id":1,"quantite":2}]}' http://localhost:8000/api/v1/commandes
 HTTP/1.1 201 Created
 Location: /api/v1/commandes/5
 
 {"id":5,"user_id":3,"statut":"en_attente","adresse":"Lot IVG 12, Analakely","total":50000,"cree_le":"2026-12-15 08:10:02","client_email":"client@gmail.com"}
 
-$ curl -i -X PUT -b cookies_admin.txt -H "X-CSRF-Token: $jeton_admin" -H "Content-Type: application/json" \
+$ curl -i -X PUT -u admin@gmail.com:admin1234 -H "Content-Type: application/json" \
     -d '{"statut":"expediee"}' http://localhost:8000/api/v1/commandes/3
 HTTP/1.1 200 OK
 
 {"id":3,"user_id":3,"statut":"expediee","adresse":"Lot II A 12, Antananarivo","total":39000,"cree_le":"2026-12-15 08:05:51","client_email":"client@gmail.com"}
 
-$ curl -i -X DELETE -b cookies.txt -H "X-CSRF-Token: $jeton" http://localhost:8000/api/v1/commandes/5
+$ curl -i -X DELETE -u client@gmail.com:client1234 http://localhost:8000/api/v1/commandes/5
 HTTP/1.1 204 No Content
 
-$ curl -i -b cookies.txt http://localhost:8000/api/v1/commandes/99999
+$ curl -i -u client@gmail.com:client1234 http://localhost:8000/api/v1/commandes/99999
 HTTP/1.1 404 Not Found
 
 {"erreur":"Commande introuvable"}
 
-$ curl -i -X POST -b cookies.txt -H "X-CSRF-Token: $jeton" -H "Content-Type: application/json" \
+$ curl -i -X POST -u client@gmail.com:client1234 -H "Content-Type: application/json" \
     -d '{"adresse":"","lignes":[]}' http://localhost:8000/api/v1/commandes
 HTTP/1.1 400 Bad Request
 

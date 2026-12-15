@@ -1,7 +1,6 @@
 #!/bin/bash
 # Partie commune de tests/v1.sh et tests/v2.sh (TP webservices).
-# Lance le site sur une base de test neuve (schema.sql + seed.sql), se connecte en client et en admin,
-# puis chaque appel est enregistré dans un fichier : 1re ligne = code HTTP, ensuite le corps de la réponse.
+# Lance le site sur une base de test neuve (schema.sql + seed.sql), puis chaque appel est enregistré dans un fichier : 1re ligne = code HTTP, ensuite le corps de la réponse.
 # Les dates sont remplacées par <date> : elles changent à chaque lancement.
 
 cd "$(dirname "$0")/.." || exit 1
@@ -26,26 +25,16 @@ SERVEUR=$!
 trap 'kill $SERVEUR 2>/dev/null' EXIT
 for i in $(seq 1 20); do curl -s -o /dev/null $B/login && break; sleep 0.3; done
 
-# connecter fichier_cookies email mot_de_passe -> écrit le jeton CSRF de la session connectée
-connecter() {
-    : > "$1"
-    local jeton
-    jeton=$(curl -s -c "$1" -b "$1" $B/login | grep -o 'name="_csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
-    curl -s -o /dev/null -c "$1" -b "$1" --data-urlencode "_csrf=$jeton" -d "email=$2" -d "password=$3" $B/login
-    # Le jeton change à la connexion : on relit celui de la page d'accueil
-    curl -s -c "$1" -b "$1" $B/ | grep -o 'name="_csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//'
-}
-CLIENT=$SORTIES/cookies_client_$VERSION.txt
-ADMIN=$SORTIES/cookies_admin_$VERSION.txt
-JETON_CLIENT=$(connecter $CLIENT client@gmail.com client1234)
-JETON_ADMIN=$(connecter $ADMIN admin@gmail.com admin1234)
+# Connexion sans cookie : curl -u email:mot_de_passe (comptes de seed.sql)
+CLIENT=client@gmail.com:client1234
+ADMIN=admin@gmail.com:admin1234
 
 # appel nom qui(client|admin|aucun) VERBE chemin [corps JSON]
 appel() {
-    local nom=$1 qui=$2 verbe=$3 chemin=$4 corps=$5 cookies=/dev/null jeton=''
-    [ "$qui" = client ] && cookies=$CLIENT && jeton=$JETON_CLIENT
-    [ "$qui" = admin ] && cookies=$ADMIN && jeton=$JETON_ADMIN
-    local args=(-s -b "$cookies" -X "$verbe" -o "$SORTIES/corps.tmp" -D "$SORTIES/entetes.tmp" -w '%{http_code}' -H "X-CSRF-Token: $jeton")
+    local nom=$1 qui=$2 verbe=$3 chemin=$4 corps=$5
+    local args=(-s -X "$verbe" -o "$SORTIES/corps.tmp" -D "$SORTIES/entetes.tmp" -w '%{http_code}')
+    [ "$qui" = client ] && args+=(-u "$CLIENT")
+    [ "$qui" = admin ] && args+=(-u "$ADMIN")
     [ -n "$corps" ] && args+=(-H 'Content-Type: application/json' -d "$corps")
     local code
     code=$(curl "${args[@]}" "$B$chemin")
@@ -60,7 +49,7 @@ appel() {
 
 # À la fin de v1.sh / v2.sh : comparer avec la référence
 comparer() {
-    rm -f $SORTIES/corps.tmp $SORTIES/entetes.tmp $CLIENT $ADMIN
+    rm -f $SORTIES/corps.tmp $SORTIES/entetes.tmp
     if [ "$1" = "reference" ]; then
         echo "Référence enregistrée dans tests/reference/$VERSION"
         return 0

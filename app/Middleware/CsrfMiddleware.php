@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Middleware;
 
 use App\Controller\Api\Reponse;
+use App\Utils\AuthBasic;
 use App\Utils\Csrf;
 use flight\Engine;
 
@@ -26,6 +27,12 @@ class CsrfMiddleware
     {
         $request = $this->app->request();
         if (in_array($request->method, ['GET', 'HEAD', 'OPTIONS'], true)) {
+            return;
+        }
+
+        // API avec curl -u : pas de cookie, donc rien à protéger. Un autre site ne peut pas ajouter cet en-tête
+        // à une requête envoyée par le navigateur de la victime.
+        if (Reponse::estApi($request->url) && AuthBasic::identifiants($request) !== null) {
             return;
         }
 

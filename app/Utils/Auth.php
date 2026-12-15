@@ -56,22 +56,48 @@ class Auth
      */
     public function attempt(string $email, string $password, string $ip): string
     {
+        $resultat = $this->verifier($email, $password, $ip, true);
+        if (!$resultat instanceof User) {
+            return $resultat;
+        }
+
+        $this->login($resultat);
+
+        return self::RESULT_OK;
+    }
+
+    // API (curl -u email:mot_de_passe) : connecté pour cette requête seulement, sans cookie.
+    // Mêmes protections que le formulaire : blocage après 5 échecs, échec noté dans le journal.
+    public function connecterPourLaRequete(string $email, string $password, string $ip): string
+    {
+        $resultat = $this->verifier($email, $password, $ip, false);
+        if (!$resultat instanceof User) {
+            return $resultat;
+        }
+
+        $this->current = $resultat;
+
+        return self::RESULT_OK;
+    }
+
+    private function verifier(string $email, string $password, string $ip, bool $noterReussite): User|string
+    {
         if ((new LoginAttempt($this->db))->isBlocked($email, $ip)) {
             return self::RESULT_BLOCKED;
         }
 
         $user = new User($this->db);
         $success = $user->authenticate($email, $password);
-        (new LoginAttempt($this->db))->record($email, $ip, $success);
+        if (!$success || $noterReussite) {
+            (new LoginAttempt($this->db))->record($email, $ip, $success);
+        }
 
         if (!$success) {
             (new JournalAction($this->db))->connexionEchouee($email, $ip);
             return self::RESULT_INVALID;
         }
 
-        $this->login($user);
-
-        return self::RESULT_OK;
+        return $user;
     }
 
     public function login(User $user): void
