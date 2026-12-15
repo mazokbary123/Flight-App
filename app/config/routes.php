@@ -8,6 +8,7 @@
  * @var \App\Utils\Config $config
  */
 
+use App\Controller\Api\V1\CommandeControllerV1;
 use App\Controller\Auth\AccountController;
 use App\Controller\Auth\LoginController;
 use App\Controller\Auth\PasswordResetController;
@@ -132,6 +133,12 @@ $router->group('', function (Router $router) use ($config) {
                 $router->group('/admin', function (Router $router) {
                     $router->get('/commandes', [CommandeController::class, 'apiToutes']);
                 }, [AdminMiddleware::class]);
+
+                // TP webservices : API versionnée
+                $router->group('/v1', function (Router $router) {
+                    $router->get('/commandes', [CommandeControllerV1::class, 'lister']);
+                    $router->get('/commandes/@id:[0-9]+', [CommandeControllerV1::class, 'lire']);
+                });
             });
         }, [AuthMiddleware::class, AntiDoublonMiddleware::class]);
     }, [CsrfMiddleware::class]);

@@ -27,7 +27,7 @@ class Commande extends BaseModel
 
     public function lister(array $filtres, ?int $userId, int $debut, int $nombre): array
     {
-        $colonnesTri = ['date' => 'commande.cree_le', 'total' => 'commande.total', 'statut' => 'commande.statut'];
+        $colonnesTri = ['id' => 'commande.id', 'date' => 'commande.cree_le', 'total' => 'commande.total', 'statut' => 'commande.statut'];
         $colonne = $colonnesTri[$filtres['tri']] ?? 'commande.cree_le';
         $ordre = $filtres['ordre'] === 'asc' ? 'ASC' : 'DESC';
 
