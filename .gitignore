@@ -16,3 +16,4 @@
 /phpunit.xml
 /coverage/
 /clover.xml
+/tests/sorties/

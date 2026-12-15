@@ -1,0 +1,2 @@
+HTTP 200
+{"id":3,"user_id":3,"statut":"en_attente","adresse":"Lot II A 12, Antananarivo","total":39000,"cree_le":"<date>","client_email":"client@gmail.com"}

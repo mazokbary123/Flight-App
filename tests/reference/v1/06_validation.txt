@@ -1,0 +1,2 @@
+HTTP 400
+{"erreur":"adresse : Indiquez une adresse de livraison compl\u00e8te (au moins 10 caract\u00e8res)."}

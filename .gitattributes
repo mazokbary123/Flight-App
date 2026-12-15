@@ -1,0 +1,3 @@
+# Scripts bash et réponses de référence : fins de ligne Unix, même sous Windows
+*.sh text eol=lf
+tests/reference/** text eol=lf
