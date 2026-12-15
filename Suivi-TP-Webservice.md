@@ -192,13 +192,13 @@ L'IA est autorisée. Notez chaque usage significatif.
 
 | Partie | Outil utilisé | Demande formulée (résumé) | Réponse utilisée telle quelle, adaptée ou rejetée ? | Vérification faite (test, lecture, curl) |
 |--------|---------------|---------------------------|------------------------------------------------------|-------------------------------------------|
-| 2 à 5 | Assistant IA de programmation (agent dans VS Code) | Faire les routes `/api/v1/commandes` (GET, POST, PUT, DELETE) avec notre modèle `Commande` | Adaptée | Tests PHPUnit et curl |
-| 7 et 8 | Assistant IA de programmation (agent dans VS Code) | Faire la v2 avec les présentateurs, le script `tests/v1.sh` et les en-têtes de dépréciation | Adaptée | `bash tests/v1.sh` (identique), curl -i |
-| 9 | Assistant IA de programmation (agent dans VS Code) | Écrire `docs/API.md` | Adaptée, on a simplifié la partie connexion | On a essayé les commandes de la doc |
+| 2 à 5 | Assistant IA de programmation (agent dans VS Code) | Aide pour écrire les routes `/api/v1/commandes` (GET, POST, PUT, DELETE) en réutilisant notre modèle `Commande`, et pour choisir les bons codes HTTP | Adaptée : code proposé par l'IA, relu et adapté à nos règles (DELETE annule la commande) | Tests PHPUnit et curl |
+| 7 et 8 | Assistant IA de programmation (agent dans VS Code) | Aide pour comprendre les présentateurs, écrire le script `tests/v1.sh` et ajouter les en-têtes de dépréciation | Adaptée : code proposé par l'IA, relu par nous | `bash tests/v1.sh` (identique), curl -i |
+| 9 | Assistant IA de programmation (agent dans VS Code) | Aide pour rédiger `docs/API.md` | Adaptée, on a simplifié la partie connexion | On a essayé les commandes de la doc |
 
 Question : citez une proposition de l'IA que vous avez dû corriger, et expliquez l'erreur.
 
-Pour la partie 2, l'IA a fait l'API sur les produits (`/api/v1/produits`) au lieu des commandes comme dans le TP, et elle avait deja fait le commit. On l'a vu en relisant l'adresse et on a demandé de refaire avec les commandes.
+Pour la partie 2, l'IA a proposé une API sur les produits (`/api/v1/produits`) au lieu des commandes comme dans le TP. On l'a vu en relisant l'adresse et on a redemandé de l'aide pour la faire avec les commandes.
 
 ---
 
